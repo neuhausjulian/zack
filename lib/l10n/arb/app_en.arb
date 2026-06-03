@@ -1,0 +1,7 @@
+{
+  "@@locale": "en",
+  "appTitle": "Zack",
+  "@appTitle": {
+    "description": "Bootstrap localized string proving the gen-l10n DE/EN wiring (S01). Real strings are added in S03."
+  }
+}

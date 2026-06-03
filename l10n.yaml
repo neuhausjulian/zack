@@ -1,0 +1,14 @@
+# Copyright 2026 The Zack Authors.
+# SPDX-License-Identifier: Apache-2.0
+#
+# gen-l10n configuration (the ARB -> Dart codegen surface). S01 wires the
+# machinery with one bootstrap string; S03 fills the real DE/EN strings.
+# The generated output is committed under output-dir (D007) and excluded from
+# the analyzer (analysis_options.yaml), so it is drift-checked, not linted.
+
+arb-dir: lib/l10n/arb
+template-arb-file: app_en.arb
+output-dir: lib/l10n/gen
+output-localization-file: app_localizations.dart
+output-class: AppLocalizations
+nullable-getter: false
