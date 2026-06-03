@@ -39,10 +39,26 @@ Future<void> bootAppInLocale(WidgetTester tester, Locale locale) async {
   expect(find.byType(PlaceholderScreen), findsOneWidget);
 
   // The screen rendered the ARB string resolved for this exact locale, proving
-  // the gen-l10n delegates resolved end-to-end inside the assembled app.
+  // the gen-l10n delegates resolved end-to-end inside the assembled app. The
+  // visible foundation string is `placeholderWelcome` (divergent DE/EN);
+  // `appTitle` is the a11y label.
   final context = tester.element(find.byType(PlaceholderScreen));
   expect(Localizations.localeOf(context), locale);
-  expect(find.text(AppLocalizations.of(context).appTitle), findsOneWidget);
+  expect(
+    find.text(AppLocalizations.of(context).placeholderWelcome),
+    findsOneWidget,
+  );
+}
+
+/// Boots the assembled app in [locale] and returns the rendered foundation
+/// (visible) string resolved by the gen-l10n delegates for that locale.
+Future<String> bootAndReadFoundationString(
+  WidgetTester tester,
+  Locale locale,
+) async {
+  await bootAppInLocale(tester, locale);
+  final context = tester.element(find.byType(PlaceholderScreen));
+  return AppLocalizations.of(context).placeholderWelcome;
 }
 
 void main() {
@@ -55,6 +71,16 @@ void main() {
     testWidgets('boots to the placeholder screen without throwing (de)',
         (tester) async {
       await bootAppInLocale(tester, const Locale('de'));
+    });
+
+    testWidgets('booted foundation string differs between en and de',
+        (tester) async {
+      // Integration-level DE!=EN proof: boot the full app twice and assert the
+      // rendered foundation string genuinely diverges per locale (real
+      // translation, not the EN template fallback).
+      final en = await bootAndReadFoundationString(tester, const Locale('en'));
+      final de = await bootAndReadFoundationString(tester, const Locale('de'));
+      expect(en, isNot(equals(de)));
     });
   });
 }

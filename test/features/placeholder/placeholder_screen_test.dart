@@ -39,10 +39,11 @@ void main() {
       await pumpPlaceholderScreen(tester, locale: const Locale('en'));
 
       // Resolve the expected string from the same gen-l10n surface the screen
-      // reads, so this assertion keeps proving locale resolution once S03
-      // diverges the DE/EN values.
+      // reads, so this assertion keeps proving locale resolution now that S03
+      // diverges the DE/EN values. The visible Text is `placeholderWelcome`;
+      // `appTitle` remains the Semantics (a11y) label.
       final context = tester.element(find.byType(PlaceholderScreen));
-      final expected = AppLocalizations.of(context).appTitle;
+      final expected = AppLocalizations.of(context).placeholderWelcome;
 
       expect(find.text(expected), findsOneWidget);
 
@@ -61,7 +62,30 @@ void main() {
 
       // Proves the German delegate resolved (not the en fallback).
       expect(Localizations.localeOf(context), const Locale('de'));
-      expect(find.text(l10n.appTitle), findsOneWidget);
+      expect(find.text(l10n.placeholderWelcome), findsOneWidget);
+    });
+
+    testWidgets('foundation strings switch between EN and DE', (tester) async {
+      // Read the foundation (visible) string the screen renders in EN.
+      await pumpPlaceholderScreen(tester, locale: const Locale('en'));
+      final en = AppLocalizations.of(
+        tester.element(find.byType(PlaceholderScreen)),
+      ).placeholderWelcome;
+
+      // Re-pump in DE and read the same surface.
+      await pumpPlaceholderScreen(tester, locale: const Locale('de'));
+      final de = AppLocalizations.of(
+        tester.element(find.byType(PlaceholderScreen)),
+      ).placeholderWelcome;
+
+      // Inequality proves real translation (the DE delegate resolved a distinct
+      // value, not the EN template fallback). Asserting inequality — rather than
+      // re-encoding the literal translations here — keeps the proof robust to
+      // copy changes while still proving DE and EN genuinely diverge.
+      expect(en, isNot(equals(de)));
+
+      // The divergent DE string is actually rendered after the switch.
+      expect(find.text(de), findsOneWidget);
     });
   });
 }
