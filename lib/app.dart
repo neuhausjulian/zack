@@ -24,7 +24,7 @@ class ZackApp extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final router = ref.watch(appRouterProvider);
     return MaterialApp.router(
-      title: 'Zack',
+      onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       routerConfig: router,
       // S02 fills these with ThemeData built from the typed design tokens.
       theme: AppTheme.light,

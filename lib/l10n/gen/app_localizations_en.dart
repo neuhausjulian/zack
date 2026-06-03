@@ -10,4 +10,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appTitle => 'Zack';
+
+  @override
+  String get placeholderWelcome => 'Welcome to Zack';
 }

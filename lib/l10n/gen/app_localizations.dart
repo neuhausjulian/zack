@@ -98,11 +98,17 @@ abstract class AppLocalizations {
     Locale('en'),
   ];
 
-  /// Bootstrap localized string proving the gen-l10n DE/EN wiring (S01). Real strings are added in S03.
+  /// The application's brand name. Intentionally identical across all locales (it is a proper noun); used for the OS task/window title and the screen's accessibility label.
   ///
   /// In en, this message translates to:
   /// **'Zack'**
   String get appTitle;
+
+  /// Foundation welcome string shown on the placeholder screen. Diverges between DE and EN to prove locale switching resolves real translated strings via gen-l10n, not just the shared brand word.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to Zack'**
+  String get placeholderWelcome;
 }
 
 class _AppLocalizationsDelegate

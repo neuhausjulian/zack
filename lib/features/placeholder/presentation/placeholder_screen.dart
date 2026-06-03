@@ -21,9 +21,12 @@ class PlaceholderScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     // The provider is still watched so the running app exercises the
-    // freezed/@riverpod codegen surface; its value drives the semantics label.
-    final state = ref.watch(placeholderControllerProvider);
-    // The visible string comes from ARB via gen-l10n (no hardcoded UI string).
+    // freezed/@riverpod codegen surface, even though its value no longer
+    // drives any user-facing string (all visible/a11y text is ARB-sourced).
+    ref.watch(placeholderControllerProvider);
+    // Every user-facing string comes from ARB via gen-l10n (no hardcoded UI
+    // string): the visible foundation welcome diverges DE/EN, and the a11y
+    // label uses the brand word.
     final l10n = AppLocalizations.of(context);
     // Consume a semantic token so the screen renders themed from the design
     // tokens (S02): the title colors via the `onAccent` ZackColors role.
@@ -31,9 +34,9 @@ class PlaceholderScreen extends ConsumerWidget {
     return Scaffold(
       body: Center(
         child: Semantics(
-          label: state.label,
+          label: l10n.appTitle,
           child: Text(
-            l10n.appTitle,
+            l10n.placeholderWelcome,
             style: TextStyle(color: zack.onAccent),
           ),
         ),
