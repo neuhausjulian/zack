@@ -68,7 +68,7 @@ jobs:
         run: flutter pub get
 
       - name: Codegen surface 1 — build_runner (freezed + riverpod)
-        run: dart run build_runner build --delete-conflicting-outputs
+        run: dart run build_runner build
 
       - name: Codegen surface 2 — gen-l10n (ARB -> Dart)
         run: flutter gen-l10n

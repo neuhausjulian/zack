@@ -78,10 +78,11 @@ void main() {
         tester.element(find.byType(PlaceholderScreen)),
       ).placeholderWelcome;
 
-      // Inequality proves real translation (the DE delegate resolved a distinct
-      // value, not the EN template fallback). Asserting inequality — rather than
-      // re-encoding the literal translations here — keeps the proof robust to
-      // copy changes while still proving DE and EN genuinely diverge.
+      // Inequality proves real translation (the DE delegate resolved a
+      // distinct value, not the EN template fallback). Asserting inequality
+      // -- rather than re-encoding the literal translations here -- keeps the
+      // proof robust to copy changes while still proving DE and EN genuinely
+      // diverge.
       expect(en, isNot(equals(de)));
 
       // The divergent DE string is actually rendered after the switch.
