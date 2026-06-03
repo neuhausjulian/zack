@@ -61,6 +61,14 @@ Future<String> bootAndReadFoundationString(
   return AppLocalizations.of(context).placeholderWelcome;
 }
 
+// S04-OWNED CONTRACT: this is the milestone's DE+EN boot-integration test, the
+// integration leg of the M001 quality bar (see docs/CI_QUALITY_BAR.md). It MUST
+// stay under `test/` with the standard `flutter_test` binding so `fvm flutter
+// test` discovers and runs it on the host VM — there is no emulator in M001
+// (MEM006). Do NOT migrate it to `package:integration_test` /
+// `IntegrationTestWidgetsFlutterBinding`: that would force an on-device
+// Gradle/adb build and silently drop it from `flutter test`, breaking the CI
+// integration contract. Boot assertions only — no on-device automation in M001.
 void main() {
   group('App boot (full composition root)', () {
     testWidgets('boots to the placeholder screen without throwing (en)',
