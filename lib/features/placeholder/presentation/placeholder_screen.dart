@@ -3,6 +3,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:zack/core/theme/app_theme.dart';
 import 'package:zack/features/placeholder/presentation/placeholder_controller.dart';
 import 'package:zack/l10n/gen/app_localizations.dart';
 
@@ -24,11 +25,17 @@ class PlaceholderScreen extends ConsumerWidget {
     final state = ref.watch(placeholderControllerProvider);
     // The visible string comes from ARB via gen-l10n (no hardcoded UI string).
     final l10n = AppLocalizations.of(context);
+    // Consume a semantic token so the screen renders themed from the design
+    // tokens (S02): the title colors via the `onAccent` ZackColors role.
+    final zack = Theme.of(context).extension<ZackColors>()!;
     return Scaffold(
       body: Center(
         child: Semantics(
           label: state.label,
-          child: Text(l10n.appTitle),
+          child: Text(
+            l10n.appTitle,
+            style: TextStyle(color: zack.onAccent),
+          ),
         ),
       ),
     );
