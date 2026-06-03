@@ -1,0 +1,11 @@
+{
+  "@@locale": "en",
+  "appTitle": "Zack",
+  "@appTitle": {
+    "description": "The application's brand name. Intentionally identical across all locales (it is a proper noun); used for the OS task/window title and the screen's accessibility label."
+  },
+  "placeholderWelcome": "Welcome to Zack",
+  "@placeholderWelcome": {
+    "description": "Foundation welcome string shown on the placeholder screen. Diverges between DE and EN to prove locale switching resolves real translated strings via gen-l10n, not just the shared brand word."
+  }
+}
