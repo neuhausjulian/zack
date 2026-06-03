@@ -1,0 +1,126 @@
+# Copyright 2026 The Zack Authors.
+# SPDX-License-Identifier: Apache-2.0
+#
+# Fresh-clone CI for the Zack Flutter app (M001/S01, acceptance #6/#7).
+#
+# Pipeline: checkout -> Java -> Flutter pinned via .fvmrc -> pub get ->
+# BOTH codegen surfaces (build_runner + gen-l10n) -> dual-surface drift check
+# -> analyze (zero warnings) -> test (with coverage, reported not gated).
+#
+# The Flutter SDK version is pinned from .fvmrc (the same pin FVM uses locally)
+# via kuhnroyal/flutter-fvm-config-action, then installed by subosito/flutter-action.
+# Because that puts the pinned `flutter`/`dart` on PATH, the gated commands here
+# (pub get / build_runner / gen-l10n / analyze / test) run the exact pinned SDK,
+# equivalent to the local `fvm flutter ...` invocations — without the slow
+# uncached `fvm install` SDK download on every run.
+#
+# DRIFT is M001's one actively-guarded failure mode (codegen drift). The check
+# runs both generators on a fresh checkout and fails loudly, NAMING the drifted
+# surface, if committed generated code does not match a fresh run. S01 ships a
+# working basic dual-surface drift check; S04 hardens it.
+#
+# No emulator / no Android build in M001 (D006, MEM006): analyze + tests run on
+# the Flutter test VM only.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+# Cancel superseded runs on the same ref to save runner minutes.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: analyze + test + codegen-drift (fresh clone)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java (Temurin 17)
+        # AGP 9.x requires JDK 17+. No Android build runs in M001, but Flutter
+        # tooling is happiest with a JDK present and matched to the toolchain.
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Read pinned Flutter version from .fvmrc
+        id: fvm-config
+        uses: kuhnroyal/flutter-fvm-config-action/config@v3
+
+      - name: Set up Flutter (pinned via .fvmrc)
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.fvm-config.outputs.FLUTTER_VERSION }}
+          channel: ${{ steps.fvm-config.outputs.FLUTTER_CHANNEL }}
+          cache: true
+
+      - name: Flutter version (diagnostic)
+        run: flutter --version
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Codegen surface 1 — build_runner (freezed + riverpod)
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Codegen surface 2 — gen-l10n (ARB -> Dart)
+        run: flutter gen-l10n
+
+      - name: Drift check — fail loudly, naming the drifted surface
+        # M001's one guarded failure mode. Each generated surface is diffed
+        # separately so a failure points at exactly which generator drifted.
+        run: |
+          set -euo pipefail
+          drift=0
+
+          echo "::group::build_runner drift (*.g.dart / *.freezed.dart)"
+          if ! git diff --exit-code -- '*.g.dart' '*.freezed.dart'; then
+            echo "::error title=Codegen drift::build_runner surface drifted — committed *.g.dart / *.freezed.dart do not match a fresh 'dart run build_runner build'. Run it locally and commit the result."
+            drift=1
+          fi
+          echo "::endgroup::"
+
+          echo "::group::gen-l10n drift (lib/l10n/gen)"
+          if ! git diff --exit-code -- 'lib/l10n/gen'; then
+            echo "::error title=Codegen drift::gen-l10n surface drifted — committed lib/l10n/gen does not match a fresh 'flutter gen-l10n'. Run it locally and commit the result."
+            drift=1
+          fi
+          echo "::endgroup::"
+
+          # Backstop: catch any other untracked/changed generated artifact the
+          # two scoped checks above might miss, so nothing stale slips through.
+          echo "::group::repository-wide drift backstop"
+          if ! git diff --exit-code; then
+            echo "::error title=Codegen drift::Working tree changed after codegen but outside the build_runner/gen-l10n surfaces above. Inspect the diff and commit or fix it."
+            drift=1
+          fi
+          echo "::endgroup::"
+
+          if [ "$drift" -ne 0 ]; then
+            echo "Codegen drift detected — see the named surface(s) above."
+            exit 1
+          fi
+          echo "No codegen drift: committed generated code matches a fresh run."
+
+      - name: Analyze (zero warnings under very_good_analysis)
+        run: flutter analyze
+
+      - name: Test (with coverage — reported, NOT gated)
+        # Coverage is collected for visibility (D006) but no threshold gates the
+        # build in M001; the gate lands in M004 when scheduling logic arrives.
+        run: flutter test --coverage
+
+      - name: Upload coverage artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-lcov
+          path: coverage/lcov.info
+          if-no-files-found: ignore
