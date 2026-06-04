@@ -6,12 +6,17 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:zack/core/theme/app_theme.dart';
 import 'package:zack/features/capture/data/camera_platform.dart';
 import 'package:zack/features/capture/domain/camera_lens.dart';
 import 'package:zack/features/capture/domain/capture_record.dart';
 import 'package:zack/features/capture/domain/capture_state.dart';
+import 'package:zack/features/capture/domain/storage_failure_kind.dart';
 import 'package:zack/features/capture/presentation/capture_controller.dart';
 import 'package:zack/features/capture/presentation/capture_missed_message.dart';
+import 'package:zack/features/storage/data/geo_tag_preference_store_provider.dart';
+import 'package:zack/features/storage/data/picked_tree_store_provider.dart';
+import 'package:zack/features/storage/data/saf_folder_picker_provider.dart';
 import 'package:zack/l10n/gen/app_localizations.dart';
 
 /// The user-facing `/capture` screen: dual front|back preview, a localized
@@ -84,7 +89,7 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
     return Scaffold(
       appBar: AppBar(title: Text(l10n.captureScreenTitle)),
       body: switch (state) {
-        CaptureIdle() => _PreviewLayout(
+        CaptureIdle() => _IdleLayout(
             l10n: l10n,
             backPreview: _backSession?.buildPreview(),
           ),
@@ -101,24 +106,39 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
         CaptureMissed(:final reason) => Center(
             child: CaptureMissedMessage(reason: reason),
           ),
-        // S03 persist phases. The union is now exhaustive over these so the
-        // tree compiles; the persisting phase reuses the in-capture overlay.
-        // The dedicated persisted-success and folder-pick / unreachable /
-        // persist-failed treatment (R010) is wired by T03/T04 — these interim
-        // arms reuse the neutral preview layout to keep the screen
-        // analyzer-clean without pre-empting that work.
-        CapturePersisting() => _PreviewLayout(
-            l10n: l10n,
-            backPreview: _backSession?.buildPreview(),
-            capturing: true,
+        // The write is in flight: a calm centered spinner, no shutter.
+        CapturePersisting() => const Center(
+            child: CircularProgressIndicator(),
           ),
-        CapturePersisted() ||
-        CaptureNeedsFolderPick() ||
-        CaptureFolderUnreachable() ||
-        CapturePersistFailed() =>
-          _PreviewLayout(
+        // Durably saved. The persisted entry carries only relative SAF paths
+        // (not openable as dart:io Files), and the captured frames are not
+        // retained on this state, so we render a calm saved-confirmation
+        // rather than re-show the frames. The FAB stays hidden (write done).
+        CapturePersisted() => const _SavedConfirmation(),
+        // First persist with no folder picked: a guided prompt (never a
+        // crash) whose button drives pickTree() → writeTreeUri() →
+        // persistRecord(pendingRecord) to retry the write (slice demo, R010).
+        CaptureNeedsFolderPick(:final pendingRecord) => _FolderPickPrompt(
             l10n: l10n,
-            backPreview: _backSession?.buildPreview(),
+            pendingRecord: pendingRecord,
+          ),
+        // The picked folder is gone (removed card / revoked grant): a neutral,
+        // recoverable "reconnect" message with a retry affordance (R010 — the
+        // missed token, never alarm red).
+        CaptureFolderUnreachable(:final pendingRecord) =>
+          _NeutralStorageMessage(
+            message: l10n.captureStorageUnreachable,
+            pendingRecord: pendingRecord,
+          ),
+        // A write / geo-strip failure: neutral message keyed off the typed
+        // kind, again with a retry affordance (R010).
+        CapturePersistFailed(:final kind, :final pendingRecord) =>
+          _NeutralStorageMessage(
+            message: switch (kind) {
+              StorageFailureKind.writeFailed => l10n.captureStorageWriteFailed,
+              StorageFailureKind.geoStripFailed => l10n.captureGeoStripFailed,
+            },
+            pendingRecord: pendingRecord,
           ),
       },
       floatingActionButton: switch (state) {
@@ -143,6 +163,178 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
         CapturePersistFailed() =>
           null,
       },
+    );
+  }
+}
+
+/// The idle screen: the dual preview row above the off-by-default geo toggle.
+///
+/// The toggle lives only on the idle layout (it is meaningless mid-capture or
+/// mid-persist) and defaults visually to OFF until the stored preference
+/// resolves, matching the store's off-by-default contract (R009/FR-36/FR-37).
+class _IdleLayout extends StatelessWidget {
+  const _IdleLayout({required this.l10n, required this.backPreview});
+
+  final AppLocalizations l10n;
+  final Widget? backPreview;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Expanded(
+          child: _PreviewLayout(l10n: l10n, backPreview: backPreview),
+        ),
+        _GeoToggle(l10n: l10n),
+      ],
+    );
+  }
+}
+
+/// The off-by-default "save location in photos" toggle (R009/FR-36/FR-37).
+///
+/// Reads the current preference through [geoTagPreferenceStoreProvider] as a
+/// one-shot future and renders a [SwitchListTile]. The switch shows OFF until
+/// the stored value resolves (and OFF whenever the read errors or is still
+/// pending), so a fresh install never visually implies geo is on. Flipping it
+/// writes the new value back through the store; the controller re-reads the
+/// store on the next persist, so no local mutable state is needed here.
+class _GeoToggle extends ConsumerWidget {
+  const _GeoToggle({required this.l10n});
+
+  final AppLocalizations l10n;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final store = ref.watch(geoTagPreferenceStoreProvider);
+    return FutureBuilder<bool>(
+      future: store.readGeoEnabled(),
+      builder: (context, snapshot) {
+        final enabled = snapshot.data ?? false;
+        return SwitchListTile(
+          title: Text(l10n.captureGeoToggleLabel),
+          value: enabled,
+          onChanged: (value) => unawaited(
+            store.writeGeoEnabled(enabled: value),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// The guided first-persist folder pick (slice demo, R010): a calm prompt and
+/// a button that opens the SAF picker, persists the granted tree, and retries
+/// the held [pendingRecord] — never a crash.
+///
+/// On a non-null pick the granted URI is written through
+/// [pickedTreeStoreProvider] so a cold relaunch never re-prompts (D016), then
+/// the same [CaptureRecord] is re-persisted via the controller's
+/// [CaptureController.persistRecord] without re-running the camera. A cancelled
+/// pick (null) leaves the prompt in place.
+class _FolderPickPrompt extends ConsumerWidget {
+  const _FolderPickPrompt({required this.l10n, required this.pendingRecord});
+
+  final AppLocalizations l10n;
+  final CaptureRecord pendingRecord;
+
+  Future<void> _pickAndRetry(WidgetRef ref) async {
+    final uri = await ref.read(safFolderPickerProvider).pickTree();
+    if (uri == null) {
+      // User cancelled; keep the prompt so they can try again.
+      return;
+    }
+    await ref.read(pickedTreeStoreProvider).writeTreeUri(uri);
+    await ref
+        .read(captureControllerProvider.notifier)
+        .persistRecord(pendingRecord);
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final zack = Theme.of(context).extension<ZackColors>()!;
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            l10n.captureFolderPickPrompt,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: zack.missed),
+          ),
+          const SizedBox(height: 12),
+          ElevatedButton(
+            onPressed: () => unawaited(_pickAndRetry(ref)),
+            child: Text(l10n.captureFolderPickButton),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A neutral, recoverable storage-failure surface (R010): a calm [message] in
+/// the [ZackColors.missed] token — never the alarm-red `ColorScheme.error` —
+/// with a retry button that re-persists the held [pendingRecord].
+///
+/// Used for the folder-unreachable and write/geo-strip-failed states, which all
+/// share the same calm "here is what happened, try again" shape; only the copy
+/// differs. Retry re-runs [CaptureController.persistRecord] with the same
+/// record so the camera is never re-run.
+class _NeutralStorageMessage extends ConsumerWidget {
+  const _NeutralStorageMessage({
+    required this.message,
+    required this.pendingRecord,
+  });
+
+  final String message;
+  final CaptureRecord pendingRecord;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final zack = Theme.of(context).extension<ZackColors>()!;
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.circle, color: zack.missed),
+          const SizedBox(height: 8),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: TextStyle(color: zack.missed),
+          ),
+          const SizedBox(height: 12),
+          ElevatedButton(
+            onPressed: () => unawaited(
+              ref
+                  .read(captureControllerProvider.notifier)
+                  .persistRecord(pendingRecord),
+            ),
+            child: Text(l10n.captureFolderPickButton),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A calm icon-only confirmation that the entry was durably saved.
+///
+/// The persisted entry carries only relative SAF paths (not openable as
+/// `dart:io` Files) and the captured frames are not retained on the state, so
+/// rather than re-show the frames we render a neutral check glyph in the
+/// [ZackColors.missed] token. Kept string-free to avoid a redundant l10n key;
+/// the labelled side-by-side result view is owned by [_ResultLayout].
+class _SavedConfirmation extends StatelessWidget {
+  const _SavedConfirmation();
+
+  @override
+  Widget build(BuildContext context) {
+    final zack = Theme.of(context).extension<ZackColors>()!;
+    return Center(
+      child: Icon(Icons.check_circle_outline, color: zack.missed, size: 48),
     );
   }
 }
