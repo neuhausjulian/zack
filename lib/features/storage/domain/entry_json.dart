@@ -177,6 +177,32 @@ Punctuality? entryJsonPunctuality(EntryJsonData data) {
   return Punctuality.fromJson(raw as Map<String, dynamic>);
 }
 
+/// Returns a copy of [entryJson] with the reserved `note` slot filled from
+/// [note], leaving schemaVersion, captureId, startedAt, frames, punctuality,
+/// and missed untouched.
+///
+/// Additive fill (D010/MEM038): the schema stays version 1 and unchanged
+/// consumers keep reading it; only the previously-null `note` slot is
+/// populated. The input map is not mutated.
+Map<String, dynamic> entryJsonWithNote(
+  Map<String, dynamic> entryJson,
+  String note,
+) {
+  return <String, dynamic>{
+    ...entryJson,
+    'note': note,
+  };
+}
+
+/// Reads the parsed [data]'s note slot back into a [String], or null when it
+/// was never filled.
+///
+/// Inverse reader of the additive M005 note slot: returns null until a note is
+/// written, otherwise the stored free-text string.
+String? entryJsonNote(EntryJsonData data) {
+  return data.note == null ? null : data.note as String;
+}
+
 /// One deserialized frame from a parsed entry.json.
 ///
 /// Mirrors a frame object: which [lens] produced it, the per-day relative
