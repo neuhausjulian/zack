@@ -1,4 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Required on-device for the sequential dual-camera capture engine (S01)
+         and the S02 preview / milestone UAT. Not exercised by VM tests. -->
+    <uses-permission android:name="android.permission.CAMERA"/>
     <application
         android:label="Zack"
         android:name="${applicationName}"

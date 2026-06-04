@@ -3,21 +3,28 @@
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:zack/features/placeholder/presentation/placeholder_screen.dart';
+import 'package:zack/features/capture/presentation/capture_screen.dart';
 
 /// Provides the application's [GoRouter].
 ///
-/// M001 registers exactly one route (`/`) pointing at [PlaceholderScreen].
-/// go_router is pinned from M001 (D003) so that M004's notification deep-link
-/// (FR-16: notification tap opens the capture screen) has a home and no
-/// navigation refactor is needed later. The configuration is intentionally
-/// deep-link-ready but carries no deep-link routes yet.
+/// The home route (`/`) renders [CaptureScreen] so a cold launch opens directly
+/// on the capture screen and its Spontan shutter — M002's "a user can trigger a
+/// capture" success criterion is reachable from boot, not only by forced
+/// navigation. `/capture` is retained as the explicit FR-16 deep-link target
+/// (M004's notification tap) pointing at the same screen, so the deep-link
+/// wiring needs no navigation refactor later.
+///
+/// go_router is pinned from M001 (D003).
 final appRouterProvider = Provider<GoRouter>((ref) {
   return GoRouter(
     routes: [
       GoRoute(
         path: '/',
-        builder: (context, state) => const PlaceholderScreen(),
+        builder: (context, state) => const CaptureScreen(),
+      ),
+      GoRoute(
+        path: '/capture',
+        builder: (context, state) => const CaptureScreen(),
       ),
     ],
   );

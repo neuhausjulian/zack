@@ -1,5 +1,13 @@
 {
   "@@locale": "de",
   "appTitle": "Zack",
-  "placeholderWelcome": "Willkommen bei Zack"
+  "placeholderWelcome": "Willkommen bei Zack",
+  "captureScreenTitle": "Aufnahme",
+  "captureSpontan": "Spontan",
+  "capturePreviewBackLabel": "Vorschau Rückkamera",
+  "capturePreviewFrontLabel": "Vorschau Frontkamera",
+  "captureResultBackLabel": "Foto Rückkamera",
+  "captureResultFrontLabel": "Foto Frontkamera",
+  "captureMissedPermissionDenied": "Aufnahme verpasst — Kamerazugriff wurde verweigert.",
+  "captureMissedPermissionPermanentlyDenied": "Aufnahme verpasst — aktiviere den Kamerazugriff in den Systemeinstellungen, um aufzunehmen."
 }

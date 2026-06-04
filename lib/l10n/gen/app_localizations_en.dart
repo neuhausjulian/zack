@@ -13,4 +13,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get placeholderWelcome => 'Welcome to Zack';
+
+  @override
+  String get captureScreenTitle => 'Capture';
+
+  @override
+  String get captureSpontan => 'Capture now';
+
+  @override
+  String get capturePreviewBackLabel => 'Back camera preview';
+
+  @override
+  String get capturePreviewFrontLabel => 'Front camera preview';
+
+  @override
+  String get captureResultBackLabel => 'Back photo';
+
+  @override
+  String get captureResultFrontLabel => 'Front photo';
+
+  @override
+  String get captureMissedPermissionDenied =>
+      'Capture missed — camera access was denied.';
+
+  @override
+  String get captureMissedPermissionPermanentlyDenied =>
+      'Capture missed — enable camera access in system settings to capture.';
 }

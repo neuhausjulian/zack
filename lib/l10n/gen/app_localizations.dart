@@ -109,6 +109,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Welcome to Zack'**
   String get placeholderWelcome;
+
+  /// AppBar/screen title for the /capture dual-camera screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture'**
+  String get captureScreenTitle;
+
+  /// Label for the Spontan shutter button (FR-23) that runs the sequential dual capture. Intentionally diverges EN ('Capture now') vs DE ('Spontan') so the locale-resolution proof in T04 asserts a real translated string, not a shared word (MEM017).
+  ///
+  /// In en, this message translates to:
+  /// **'Capture now'**
+  String get captureSpontan;
+
+  /// Accessibility/Semantics label for the live back-camera preview slot on the capture screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Back camera preview'**
+  String get capturePreviewBackLabel;
+
+  /// Accessibility/Semantics label for the front-camera preview slot on the capture screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Front camera preview'**
+  String get capturePreviewFrontLabel;
+
+  /// Accessibility/Semantics label for the captured back-camera result image shown side by side after capture.
+  ///
+  /// In en, this message translates to:
+  /// **'Back photo'**
+  String get captureResultBackLabel;
+
+  /// Accessibility/Semantics label for the captured front-camera result image shown side by side after capture.
+  ///
+  /// In en, this message translates to:
+  /// **'Front photo'**
+  String get captureResultFrontLabel;
+
+  /// Neutral, non-alarming missed message shown when a one-off camera permission denial causes a capture to resolve to missed. Must stay factual and neutral (color.state.missed / ZackColors.missed), never alarm-styled or red.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture missed — camera access was denied.'**
+  String get captureMissedPermissionDenied;
+
+  /// Neutral missed message shown when camera permission is permanently denied; guides the user to system settings (text only, no button). Must stay neutral, never alarm-styled or red.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture missed — enable camera access in system settings to capture.'**
+  String get captureMissedPermissionPermanentlyDenied;
 }
 
 class _AppLocalizationsDelegate

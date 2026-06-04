@@ -13,4 +13,30 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get placeholderWelcome => 'Willkommen bei Zack';
+
+  @override
+  String get captureScreenTitle => 'Aufnahme';
+
+  @override
+  String get captureSpontan => 'Spontan';
+
+  @override
+  String get capturePreviewBackLabel => 'Vorschau Rückkamera';
+
+  @override
+  String get capturePreviewFrontLabel => 'Vorschau Frontkamera';
+
+  @override
+  String get captureResultBackLabel => 'Foto Rückkamera';
+
+  @override
+  String get captureResultFrontLabel => 'Foto Frontkamera';
+
+  @override
+  String get captureMissedPermissionDenied =>
+      'Aufnahme verpasst — Kamerazugriff wurde verweigert.';
+
+  @override
+  String get captureMissedPermissionPermanentlyDenied =>
+      'Aufnahme verpasst — aktiviere den Kamerazugriff in den Systemeinstellungen, um aufzunehmen.';
 }

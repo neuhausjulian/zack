@@ -7,5 +7,37 @@
   "placeholderWelcome": "Welcome to Zack",
   "@placeholderWelcome": {
     "description": "Foundation welcome string shown on the placeholder screen. Diverges between DE and EN to prove locale switching resolves real translated strings via gen-l10n, not just the shared brand word."
+  },
+  "captureScreenTitle": "Capture",
+  "@captureScreenTitle": {
+    "description": "AppBar/screen title for the /capture dual-camera screen."
+  },
+  "captureSpontan": "Capture now",
+  "@captureSpontan": {
+    "description": "Label for the Spontan shutter button (FR-23) that runs the sequential dual capture. Intentionally diverges EN ('Capture now') vs DE ('Spontan') so the locale-resolution proof in T04 asserts a real translated string, not a shared word (MEM017)."
+  },
+  "capturePreviewBackLabel": "Back camera preview",
+  "@capturePreviewBackLabel": {
+    "description": "Accessibility/Semantics label for the live back-camera preview slot on the capture screen."
+  },
+  "capturePreviewFrontLabel": "Front camera preview",
+  "@capturePreviewFrontLabel": {
+    "description": "Accessibility/Semantics label for the front-camera preview slot on the capture screen."
+  },
+  "captureResultBackLabel": "Back photo",
+  "@captureResultBackLabel": {
+    "description": "Accessibility/Semantics label for the captured back-camera result image shown side by side after capture."
+  },
+  "captureResultFrontLabel": "Front photo",
+  "@captureResultFrontLabel": {
+    "description": "Accessibility/Semantics label for the captured front-camera result image shown side by side after capture."
+  },
+  "captureMissedPermissionDenied": "Capture missed — camera access was denied.",
+  "@captureMissedPermissionDenied": {
+    "description": "Neutral, non-alarming missed message shown when a one-off camera permission denial causes a capture to resolve to missed. Must stay factual and neutral (color.state.missed / ZackColors.missed), never alarm-styled or red."
+  },
+  "captureMissedPermissionPermanentlyDenied": "Capture missed — enable camera access in system settings to capture.",
+  "@captureMissedPermissionPermanentlyDenied": {
+    "description": "Neutral missed message shown when camera permission is permanently denied; guides the user to system settings (text only, no button). Must stay neutral, never alarm-styled or red."
   }
 }
