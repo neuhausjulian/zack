@@ -11,12 +11,13 @@ part of 'entry_repository_provider.dart';
 /// The injection seam for the [EntryRepository] the capture flow persists
 /// through.
 ///
-/// Mirrors `cameraPlatformProvider` (D009/MEM020): production will resolve to
-/// the real SAF adapter (landing in S02), while unit tests override it with a
-/// `FakeEntryRepository` via `entryRepositoryProvider.overrideWithValue(fake)`
-/// so no SAF/hardware is touched under the VM. Until S02 ships the adapter this
-/// throws [UnimplementedError]; the contract is proven on the fake, not this
-/// production binding.
+/// Mirrors `cameraPlatformProvider` (D009/MEM020): production resolves to the
+/// real SAF adapter ([RealEntryRepository] over saf_util/saf_stream), reading
+/// the picked tree through `pickedTreeStoreProvider`, while unit tests override
+/// it with a `FakeEntryRepository` via
+/// `entryRepositoryProvider.overrideWithValue(fake)` so no SAF/hardware is
+/// touched under the VM. The contract is proven on the fake; this binding is
+/// proven on-device at UAT (D006/MEM006).
 
 @ProviderFor(entryRepository)
 final entryRepositoryProvider = EntryRepositoryProvider._();
@@ -24,12 +25,13 @@ final entryRepositoryProvider = EntryRepositoryProvider._();
 /// The injection seam for the [EntryRepository] the capture flow persists
 /// through.
 ///
-/// Mirrors `cameraPlatformProvider` (D009/MEM020): production will resolve to
-/// the real SAF adapter (landing in S02), while unit tests override it with a
-/// `FakeEntryRepository` via `entryRepositoryProvider.overrideWithValue(fake)`
-/// so no SAF/hardware is touched under the VM. Until S02 ships the adapter this
-/// throws [UnimplementedError]; the contract is proven on the fake, not this
-/// production binding.
+/// Mirrors `cameraPlatformProvider` (D009/MEM020): production resolves to the
+/// real SAF adapter ([RealEntryRepository] over saf_util/saf_stream), reading
+/// the picked tree through `pickedTreeStoreProvider`, while unit tests override
+/// it with a `FakeEntryRepository` via
+/// `entryRepositoryProvider.overrideWithValue(fake)` so no SAF/hardware is
+/// touched under the VM. The contract is proven on the fake; this binding is
+/// proven on-device at UAT (D006/MEM006).
 
 final class EntryRepositoryProvider
     extends
@@ -38,12 +40,13 @@ final class EntryRepositoryProvider
   /// The injection seam for the [EntryRepository] the capture flow persists
   /// through.
   ///
-  /// Mirrors `cameraPlatformProvider` (D009/MEM020): production will resolve to
-  /// the real SAF adapter (landing in S02), while unit tests override it with a
-  /// `FakeEntryRepository` via `entryRepositoryProvider.overrideWithValue(fake)`
-  /// so no SAF/hardware is touched under the VM. Until S02 ships the adapter this
-  /// throws [UnimplementedError]; the contract is proven on the fake, not this
-  /// production binding.
+  /// Mirrors `cameraPlatformProvider` (D009/MEM020): production resolves to the
+  /// real SAF adapter ([RealEntryRepository] over saf_util/saf_stream), reading
+  /// the picked tree through `pickedTreeStoreProvider`, while unit tests override
+  /// it with a `FakeEntryRepository` via
+  /// `entryRepositoryProvider.overrideWithValue(fake)` so no SAF/hardware is
+  /// touched under the VM. The contract is proven on the fake; this binding is
+  /// proven on-device at UAT (D006/MEM006).
   EntryRepositoryProvider._()
     : super(
         from: null,
@@ -77,4 +80,4 @@ final class EntryRepositoryProvider
   }
 }
 
-String _$entryRepositoryHash() => r'abfcd00ec29cc86320d2da4c5ac4c916916784e6';
+String _$entryRepositoryHash() => r'97b0857133a6f79fb3be2aa72ee6d15ac0436c8c';
