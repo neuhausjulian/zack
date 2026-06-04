@@ -1,11 +1,23 @@
 // Copyright 2026 The Zack Authors.
 // SPDX-License-Identifier: Apache-2.0
 
+import 'dart:convert';
+
 import 'package:saf_stream/saf_stream.dart';
 import 'package:saf_util/saf_util.dart';
 import 'package:zack/features/storage/data/picked_tree_store.dart';
+import 'package:zack/features/storage/domain/entry_json.dart';
 import 'package:zack/features/storage/domain/entry_reader.dart';
 import 'package:zack/features/storage/domain/entry_repository.dart';
+
+/// The per-capture entry.json commit-marker suffix.
+///
+/// `readEntryForDay` selects the day's record(s) by matching children whose
+/// name ends with this suffix (see `entryJsonFileName`:
+/// `YYYY-MM-DD_HH-MM-SS_±HHMM_entry.json`). The photos in the same folder end
+/// in `_back.jpg`/`_front.jpg`, so this suffix unambiguously picks commit
+/// markers only.
+const String _entryJsonSuffix = '_entry.json';
 
 /// Matches the YYYY-MM-DD day-folder shape (e.g. `2026-06-04`).
 ///
@@ -49,7 +61,6 @@ class RealEntryReader implements EntryReader {
 
   final PickedTreeStore _store;
   final SafUtil _safUtil;
-  // ignore: unused_field — read by readEntryForDay/writeNoteForDay in T02/T03.
   final SafStream _safStream;
 
   @override
@@ -87,7 +98,89 @@ class RealEntryReader implements EntryReader {
 
   @override
   Future<DayEntry> readEntryForDay(String dayFolder) async {
-    // Filled in T02 (real read + classify + per-day corrupt isolation).
-    throw UnimplementedError('readEntryForDay lands in T02');
+    // Resolve the day directory under the stored tree. A null child means the
+    // folder was never listed / no longer exists: a genuine programming error
+    // (the caller passed a day listDays() did not yield), kept visible as a
+    // StateError to match FakeEntryReader — distinct from corrupt CONTENT,
+    // which is isolated to unknown below.
+    final treeUri = await _store.readTreeUri();
+    if (treeUri == null) {
+      throw const StorageNoFolderPicked('no SAF tree URI persisted');
+    }
+    final dayDir = await _safUtil.child(treeUri, <String>[dayFolder]);
+    if (dayDir == null) {
+      throw StateError('unknown day folder: $dayFolder');
+    }
+
+    // Collect the day's commit markers. A capture writes
+    // `..._entry.json` last; a day folder may hold several (multiple same-day
+    // captures, or a missed marker plus a later real capture — D028). A folder
+    // with no marker at all is an empty/interrupted day: isolated to unknown,
+    // never thrown.
+    final children = await _safUtil.list(dayDir.uri);
+    // Element type is inferred from list()'s return (SafDocumentFile) rather
+    // than named, so this file imports only the saf_util barrel — never the
+    // platform-interface path — keeping the seam surface minimal.
+    final markers = [
+      for (final child in children)
+        if (!child.isDir && child.name.endsWith(_entryJsonSuffix)) child,
+    ];
+    if (markers.isEmpty) {
+      return DayEntry(dayFolder, DayState.unknown, null);
+    }
+
+    // D028 selection: prefer the most-recent REAL capture. Names share the
+    // sortable `YYYY-MM-DD_HH-MM-SS_±HHMM_entry.json` prefix, so descending
+    // lexical order is descending chronological order. Read most-recent-first;
+    // return the first whose parsed frames are non-empty (a real capture wins
+    // over a same-day missed marker regardless of which was written later).
+    // Each candidate's read+decode+parse is isolated: any failure (missing
+    // bytes, non-JSON, FormatException, bad cast) skips that one candidate
+    // rather than aborting the day. If none parse, the day is unknown.
+    markers.sort((a, b) => b.name.compareTo(a.name));
+    DayEntry? mostRecentParseable;
+    for (final marker in markers) {
+      final parsed = await _tryReadEntry(marker.uri);
+      if (parsed == null) {
+        continue; // corrupt/unreadable candidate — skip, stay isolated.
+      }
+      if (parsed.frames.isNotEmpty) {
+        // A real capture: best possible match, return immediately.
+        return DayEntry(dayFolder, classifyDayState(parsed), parsed);
+      }
+      // Empty-frames record (missed / no-photo). Remember the most recent one
+      // (first seen, since markers are descending) as the fallback if no real
+      // capture turns up.
+      mostRecentParseable ??= DayEntry(
+        dayFolder,
+        classifyDayState(parsed),
+        parsed,
+      );
+    }
+    // No non-empty-frames capture: fall back to the most-recent parseable
+    // record, or unknown when every candidate failed to parse.
+    return mostRecentParseable ?? DayEntry(dayFolder, DayState.unknown, null);
+  }
+
+  /// Reads and parses one entry.json candidate at [uri], returning the parsed
+  /// record or null on ANY read/decode/parse failure.
+  ///
+  /// Corrupt-isolation boundary: a missing file, non-JSON bytes, a non-object
+  /// top-level, a [FormatException] from an unknown lens, or a type-cast
+  /// failure from [entryJsonParse] all collapse to null so the caller skips
+  /// this candidate without aborting the day or the surrounding list. This is
+  /// the real-adapter mirror of FakeEntryReader's per-day try/catch.
+  Future<EntryJsonData?> _tryReadEntry(String uri) async {
+    try {
+      final bytes = await _safStream.readFileBytes(uri);
+      final decoded = jsonDecode(utf8.decode(bytes));
+      return entryJsonParse(decoded as Map<String, dynamic>);
+    } on Object {
+      // Deliberately broad: the contract is that no single corrupt day can
+      // surface as a thrown error to the calendar. The neutral unknown cell is
+      // the user-facing signal; per-file fault localization (which day, which
+      // marker) is left to S05 on-device diagnostics, not a VM log here.
+      return null;
+    }
   }
 }
