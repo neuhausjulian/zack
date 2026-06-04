@@ -64,4 +64,47 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get captureTakeAnother => 'Take another';
+
+  @override
+  String get dailyPromptNotificationTitle => 'Time for today\'s Zack';
+
+  @override
+  String get dailyPromptNotificationBody =>
+      'Tap to capture this moment before the day slips away.';
+
+  @override
+  String get onboardingTitle => 'Welcome';
+
+  @override
+  String get onboardingCameraPrompt =>
+      'Zack needs your camera to capture each moment, front and back at once.';
+
+  @override
+  String get onboardingCameraButton => 'Allow camera';
+
+  @override
+  String get onboardingNotificationPrompt =>
+      'We\'ll send one gentle daily reminder so a moment never slips by.';
+
+  @override
+  String get onboardingNotificationButton => 'Send a test reminder';
+
+  @override
+  String get onboardingCaptureStep =>
+      'Here\'s the dual view — your back and front camera, side by side.';
+
+  @override
+  String get onboardingCaptureButton => 'Try the dual view';
+
+  @override
+  String onboardingWindowSummary(String start, String end) {
+    return 'Your daily reminder window runs from $start to $end.';
+  }
+
+  @override
+  String get onboardingPermissionDenied =>
+      'No problem — you can enable access later in settings. You can still finish setup.';
+
+  @override
+  String get onboardingFinishButton => 'Get started';
 }

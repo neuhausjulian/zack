@@ -12,6 +12,8 @@ import 'package:zack/features/capture/domain/capture_record.dart';
 import 'package:zack/features/capture/domain/capture_state.dart';
 import 'package:zack/features/capture/presentation/capture_controller.dart';
 import 'package:zack/features/capture/presentation/capture_screen.dart';
+import 'package:zack/features/scheduling/data/schedule_state_store_provider.dart';
+import 'package:zack/features/scheduling/domain/punctuality.dart';
 import 'package:zack/features/storage/data/entry_repository_provider.dart';
 import 'package:zack/features/storage/data/geo_tag_preference_store_provider.dart';
 import 'package:zack/features/storage/data/picked_tree_store_provider.dart';
@@ -19,6 +21,7 @@ import 'package:zack/features/storage/data/saf_folder_picker_provider.dart';
 import 'package:zack/features/storage/domain/entry_repository.dart';
 import 'package:zack/l10n/gen/app_localizations.dart';
 
+import '../../scheduling/data/fake_schedule_state_store.dart';
 import '../../storage/data/fake_entry_repository.dart';
 import '../../storage/data/fake_geo_tag_preference_store.dart';
 import '../../storage/data/fake_picked_tree_store.dart';
@@ -53,13 +56,24 @@ class StubEntryRepository implements EntryRepository {
   Future<PersistedEntry> persist(
     CaptureRecord record, {
     required bool geoEnabled,
+    Punctuality? punctuality,
   }) async {
     geoEnabledCalls.add(geoEnabled);
     final error = throwError;
     if (error != null) {
       throw error;
     }
-    return delegate!.persist(record, geoEnabled: geoEnabled);
+    return delegate!
+        .persist(record, geoEnabled: geoEnabled, punctuality: punctuality);
+  }
+
+  @override
+  Future<PersistedEntry> persistMissed(DateTime plannedAt) async {
+    final error = throwError;
+    if (error != null) {
+      throw error;
+    }
+    return delegate!.persistMissed(plannedAt);
   }
 }
 
@@ -111,6 +125,7 @@ Future<ProviderContainer> pumpPersistScreen(
   required FakeGeoTagPreferenceStore geoStore,
   required FakeSafFolderPicker picker,
   required FakePickedTreeStore treeStore,
+  FakeScheduleStateStore? scheduleStore,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -120,6 +135,11 @@ Future<ProviderContainer> pumpPersistScreen(
         geoTagPreferenceStoreProvider.overrideWithValue(geoStore),
         safFolderPickerProvider.overrideWithValue(picker),
         pickedTreeStoreProvider.overrideWithValue(treeStore),
+        // No-plan fake by default so persistRecord's scheduled-vs-spontaneous
+        // read never touches the shared_preferences-backed real store under the
+        // VM; punctuality stays null and the plan is never cleared.
+        scheduleStateStoreProvider
+            .overrideWithValue(scheduleStore ?? FakeScheduleStateStore()),
       ],
       child: MaterialApp(
         locale: locale,

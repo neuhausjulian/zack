@@ -8,6 +8,7 @@ import 'package:saf_stream/saf_stream.dart';
 import 'package:saf_util/saf_util.dart';
 import 'package:zack/features/capture/domain/camera_lens.dart';
 import 'package:zack/features/capture/domain/capture_record.dart';
+import 'package:zack/features/scheduling/domain/punctuality.dart';
 import 'package:zack/features/storage/data/geo_exif_strip.dart';
 import 'package:zack/features/storage/data/picked_tree_store.dart';
 import 'package:zack/features/storage/domain/entry_json.dart';
@@ -51,6 +52,7 @@ class RealEntryRepository implements EntryRepository {
   Future<PersistedEntry> persist(
     CaptureRecord record, {
     required bool geoEnabled,
+    Punctuality? punctuality,
   }) async {
     // Resolve the durably-stored tree URI; its absence is the "no folder
     // picked yet" state S03 maps to a neutral choose-a-folder prompt.
@@ -120,8 +122,15 @@ class RealEntryRepository implements EntryRepository {
     // prefix as the photos) so a second same-day capture cannot overwrite this
     // capture's metadata. Same 2-space indent as the fake.
     final entryJsonName = entryJsonFileName(record.startedAt);
-    final entryJson = const JsonEncoder.withIndent('  ')
-        .convert(entryJsonFromRecord(record));
+    // When this capture answered a scheduled prompt, fill the reserved
+    // punctuality slot additively (schemaVersion stays 1); a spontaneous
+    // capture (punctuality == null) leaves the slot null.
+    final baseJson = entryJsonFromRecord(record);
+    final entryJson = const JsonEncoder.withIndent('  ').convert(
+      punctuality == null
+          ? baseJson
+          : entryJsonWithPunctuality(baseJson, punctuality),
+    );
     try {
       await _safStream.writeFileBytes(
         dayDirUri,
@@ -139,6 +148,61 @@ class RealEntryRepository implements EntryRepository {
           '$dayFolder/${entryFileName(record.startedAt, CameraLens.back)}',
       frontFile:
           '$dayFolder/${entryFileName(record.startedAt, CameraLens.front)}',
+      entryFile: '$dayFolder/$entryJsonName',
+    );
+  }
+
+  @override
+  Future<PersistedEntry> persistMissed(DateTime plannedAt) async {
+    // Resolve + reachability-check the tree EXACTLY like persist so a failure
+    // to record a miss surfaces the same typed errors, not a silent no-op.
+    final treeUri = await _store.readTreeUri();
+    if (treeUri == null) {
+      throw const StorageNoFolderPicked('no SAF tree URI persisted');
+    }
+    final reachable = await _safUtil.hasPersistedPermission(
+      treeUri,
+      checkWrite: true,
+    );
+    if (!reachable) {
+      throw StorageFolderUnreachable(
+        'no persisted write permission for tree $treeUri',
+      );
+    }
+
+    final dayFolder = _dayFolderName(plannedAt);
+    final String dayDirUri;
+    try {
+      final dayDir = await _safUtil.mkdirp(treeUri, <String>[dayFolder]);
+      dayDirUri = dayDir.uri;
+    } on Object catch (error) {
+      throw StorageFolderUnreachable(
+        'failed to create day folder $dayFolder under $treeUri: $error',
+      );
+    }
+
+    // ONLY the entry.json commit marker — no photos. frames:[] + missed:true is
+    // the durable, inspectable on-disk record of a rolled-over miss.
+    final entryJsonName = entryJsonFileName(plannedAt);
+    final entryJson = const JsonEncoder.withIndent('  ')
+        .convert(entryJsonMissed(plannedAt));
+    try {
+      await _safStream.writeFileBytes(
+        dayDirUri,
+        entryJsonName,
+        'application/json',
+        utf8.encode(entryJson),
+      );
+    } on Object catch (error) {
+      throw StorageWriteFailed(
+        'missed entry.json commit marker write failed: $error',
+      );
+    }
+
+    return PersistedEntry(
+      dayFolder: dayFolder,
+      backFile: '',
+      frontFile: '',
       entryFile: '$dayFolder/$entryJsonName',
     );
   }

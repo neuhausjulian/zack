@@ -9,9 +9,11 @@ import 'package:zack/features/capture/domain/camera_lens.dart';
 import 'package:zack/features/capture/domain/capture_state.dart';
 import 'package:zack/features/capture/domain/missed_reason.dart';
 import 'package:zack/features/capture/presentation/capture_controller.dart';
+import 'package:zack/features/scheduling/data/schedule_state_store_provider.dart';
 import 'package:zack/features/storage/data/entry_repository_provider.dart';
 import 'package:zack/features/storage/data/geo_tag_preference_store_provider.dart';
 
+import '../../scheduling/data/fake_schedule_state_store.dart';
 import '../../storage/data/fake_entry_repository.dart';
 import '../../storage/data/fake_geo_tag_preference_store.dart';
 import '../data/fake_camera_platform.dart';
@@ -36,6 +38,11 @@ void main() {
           // lens order + the two real files below.
           geoTagPreferenceStoreProvider
               .overrideWithValue(FakeGeoTagPreferenceStore(enabled: true)),
+          // persistRecord now reads the schedule state store to decide
+          // scheduled-vs-spontaneous; a no-plan fake keeps the real
+          // shared_preferences store off the VM and the capture spontaneous.
+          scheduleStateStoreProvider
+              .overrideWithValue(FakeScheduleStateStore()),
         ],
       );
       addTearDown(container.dispose);

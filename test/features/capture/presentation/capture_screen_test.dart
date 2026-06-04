@@ -8,10 +8,12 @@ import 'package:zack/core/theme/app_theme.dart';
 import 'package:zack/features/capture/domain/capture_state.dart';
 import 'package:zack/features/capture/presentation/capture_controller.dart';
 import 'package:zack/features/capture/presentation/capture_screen.dart';
+import 'package:zack/features/scheduling/data/schedule_state_store_provider.dart';
 import 'package:zack/features/storage/data/entry_repository_provider.dart';
 import 'package:zack/features/storage/data/geo_tag_preference_store_provider.dart';
 import 'package:zack/l10n/gen/app_localizations.dart';
 
+import '../../scheduling/data/fake_schedule_state_store.dart';
 import '../../storage/data/fake_entry_repository.dart';
 import '../../storage/data/fake_geo_tag_preference_store.dart';
 import '../data/fake_camera_platform.dart';
@@ -26,14 +28,18 @@ import '../data/fake_camera_platform.dart';
 /// needed by any test that taps the shutter, since T03 routes
 /// `captureSequential()` straight into persist (an un-overridden
 /// `entryRepositoryProvider` resolves to the SAF-backed adapter, unusable under
-/// the VM). Tests that only exercise idle/missed states (no persist) can omit
-/// them.
+/// the VM). When [entryRepository] is supplied, the schedule-state seam is also
+/// overridden (a no-plan [FakeScheduleStateStore] by default, or the provided
+/// [scheduleStore]) so persistRecord's scheduled-vs-spontaneous read never
+/// touches the shared_preferences-backed real store under the VM. Tests that
+/// only exercise idle/missed states (no persist) can omit them.
 Future<void> pumpCaptureScreen(
   WidgetTester tester, {
   required Locale locale,
   required FakeCameraPlatform fake,
   FakeEntryRepository? entryRepository,
   FakeGeoTagPreferenceStore? geoStore,
+  FakeScheduleStateStore? scheduleStore,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -43,6 +49,9 @@ Future<void> pumpCaptureScreen(
           entryRepositoryProvider.overrideWithValue(entryRepository),
         if (geoStore != null)
           geoTagPreferenceStoreProvider.overrideWithValue(geoStore),
+        if (entryRepository != null)
+          scheduleStateStoreProvider
+              .overrideWithValue(scheduleStore ?? FakeScheduleStateStore()),
       ],
       child: MaterialApp(
         locale: locale,

@@ -7,9 +7,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zack/app.dart';
 import 'package:zack/features/capture/presentation/capture_controller.dart';
 import 'package:zack/features/capture/presentation/capture_screen.dart';
+import 'package:zack/features/onboarding/data/onboarding_store_provider.dart';
 import 'package:zack/l10n/gen/app_localizations.dart';
 
 import 'features/capture/data/fake_camera_platform.dart';
+import 'features/onboarding/data/fake_onboarding_store.dart';
 
 /// Boots the FULL assembled app — `ProviderScope` + [ZackApp] + go_router +
 /// theme + gen-l10n — and asserts that a cold launch lands directly on the
@@ -26,10 +28,13 @@ import 'features/capture/data/fake_camera_platform.dart';
 /// explicitly deferred. The full-app boot assertions below are the same
 /// integration contract, exercised on the host VM.
 ///
-/// The home route now renders [CaptureScreen], whose `initState` opens the back
-/// preview through [cameraPlatformProvider]. That provider is overridden with a
-/// [FakeCameraPlatform] at boot scope so the assembled app has a hardware-free
-/// camera platform under the VM.
+/// The home route renders [CaptureScreen] for a completed install, whose
+/// `initState` opens the back preview through [cameraPlatformProvider]. That
+/// provider is overridden with a [FakeCameraPlatform] at boot scope so the
+/// assembled app has a hardware-free camera platform under the VM. The durable
+/// onboarding flag is overridden to completed (the realistic returning-install
+/// state) so the T03 first-run gate leaves `/` on capture rather than
+/// redirecting to onboarding.
 Future<void> bootAppInLocale(WidgetTester tester, Locale locale) async {
   // Drive the device locale the app resolves against. MaterialApp.router
   // resolves against the ordered `locales` list, so set both the single and
@@ -47,7 +52,14 @@ Future<void> bootAppInLocale(WidgetTester tester, Locale locale) async {
 
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [cameraPlatformProvider.overrideWithValue(fake)],
+      overrides: [
+        cameraPlatformProvider.overrideWithValue(fake),
+        // Boot as a completed install so the T03 first-run gate leaves `/` on
+        // capture; a fresh install would be redirected to onboarding. This
+        // returning-install state is the one this cold-launch contract targets.
+        onboardingStoreProvider
+            .overrideWithValue(FakeOnboardingStore(completed: true)),
+      ],
       child: const ZackApp(),
     ),
   );

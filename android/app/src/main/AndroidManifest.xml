@@ -2,6 +2,23 @@
     <!-- Required on-device for the sequential dual-camera capture engine (S01)
          and the S02 preview / milestone UAT. Not exercised by VM tests. -->
     <uses-permission android:name="android.permission.CAMERA"/>
+    <!-- Required on-device for the daily-prompt local notification (M004/S02).
+         POST_NOTIFICATIONS is the runtime prompt on Android 13+; the real
+         adapter requests it and logs the granted outcome. Not exercised by VM
+         tests (live delivery is on-device UAT). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Required on-device so the prompt can fire at an exact wall-clock time
+         (Android 12+). The adapter requests this and gracefully degrades to
+         inexact scheduling when denied (D020). -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <!-- Pre-grants exact alarms on Android 13+ where USE_EXACT_ALARM is the
+         install-time companion to SCHEDULE_EXACT_ALARM for an alarm-clock-style
+         daily reminder. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+    <!-- Required on-device so the flutter_local_notifications boot receiver can
+         reschedule pending prompts after a reboot — otherwise a reboot silently
+         drops the scheduled prompt (boot reschedule is on-device UAT). -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <application
         android:label="Zack"
         android:name="${applicationName}"
@@ -33,6 +50,20 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- flutter_local_notifications receivers (M004/S02). The scheduled
+             receiver fires the zonedSchedule alarm; the boot receiver reschedules
+             pending prompts after a reboot / app replacement (paired with the
+             RECEIVE_BOOT_COMPLETED permission above). Not exercised by VM tests —
+             boot reschedule is on-device UAT. -->
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />
+        <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON" />
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

@@ -67,5 +67,63 @@
   "captureTakeAnother": "Take another",
   "@captureTakeAnother": {
     "description": "Label for the affordance shown on the captured-result and saved-confirmation states that returns the screen to idle so the user can start a fresh capture. Without it the result/saved view has no path back and the screen is stuck on the confirmation."
+  },
+  "dailyPromptNotificationTitle": "Time for today's Zack",
+  "@dailyPromptNotificationTitle": {
+    "description": "Title of the once-a-day local notification (S02/D020) that reminds the user to capture their diary entry. Tapping it opens /capture. Diverges EN ('Time for today's Zack') vs DE ('Dein Zack wartet') so the gen-l10n DE!=EN proof asserts a real translation, not a shared word (R004/MEM017)."
+  },
+  "dailyPromptNotificationBody": "Tap to capture this moment before the day slips away.",
+  "@dailyPromptNotificationBody": {
+    "description": "Body of the once-a-day local notification (S02/D020). Calm, inviting, never alarm-styled. Diverges EN vs DE so the gen-l10n DE!=EN proof asserts a real translation (R004/MEM017)."
+  },
+  "onboardingTitle": "Welcome",
+  "@onboardingTitle": {
+    "description": "Title of the first-run onboarding flow (R013). Diverges EN ('Welcome') vs DE ('Willkommen') so the gen-l10n DE!=EN proof asserts a real translated string, not a shared word (MEM017)."
+  },
+  "onboardingCameraPrompt": "Zack needs your camera to capture each moment, front and back at once.",
+  "@onboardingCameraPrompt": {
+    "description": "Per-step prompt asking the user to grant camera permission during onboarding."
+  },
+  "onboardingCameraButton": "Allow camera",
+  "@onboardingCameraButton": {
+    "description": "Label for the button that requests camera permission during onboarding."
+  },
+  "onboardingNotificationPrompt": "We'll send one gentle daily reminder so a moment never slips by.",
+  "@onboardingNotificationPrompt": {
+    "description": "Per-step prompt explaining the notification permission and test notification during onboarding."
+  },
+  "onboardingNotificationButton": "Send a test reminder",
+  "@onboardingNotificationButton": {
+    "description": "Label for the button that fires the one-off test notification during onboarding."
+  },
+  "onboardingCaptureStep": "Here's the dual view — your back and front camera, side by side.",
+  "@onboardingCaptureStep": {
+    "description": "Prompt for the discarded test-capture step that demonstrates the dual-camera layout during onboarding. The captured frames are discarded, not saved."
+  },
+  "onboardingCaptureButton": "Try the dual view",
+  "@onboardingCaptureButton": {
+    "description": "Label for the button that runs the discarded demonstration capture during onboarding."
+  },
+  "onboardingWindowSummary": "Your daily reminder window runs from {start} to {end}.",
+  "@onboardingWindowSummary": {
+    "description": "Summary line shown during onboarding stating the surfaced default reminder window (09:00-22:00). The start and end placeholders are plain time strings.",
+    "placeholders": {
+      "start": {
+        "type": "String",
+        "example": "09:00"
+      },
+      "end": {
+        "type": "String",
+        "example": "22:00"
+      }
+    }
+  },
+  "onboardingPermissionDenied": "No problem — you can enable access later in settings. You can still finish setup.",
+  "@onboardingPermissionDenied": {
+    "description": "Neutral, non-alarming message shown during onboarding when a camera or notification permission is denied. Mirrors the captureMissedPermissionDenied tone — factual and calm, never alarm-styled or red. The finish button stays enabled (R010 treatment)."
+  },
+  "onboardingFinishButton": "Get started",
+  "@onboardingFinishButton": {
+    "description": "Label for the finish button that completes onboarding and navigates to the capture screen."
   }
 }

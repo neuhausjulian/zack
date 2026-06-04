@@ -3,6 +3,7 @@
 
 import 'package:zack/features/capture/domain/camera_lens.dart';
 import 'package:zack/features/capture/domain/capture_record.dart';
+import 'package:zack/features/scheduling/domain/punctuality.dart';
 
 /// The current entry.json schema version.
 ///
@@ -113,6 +114,69 @@ Map<String, dynamic> entryJsonFromRecord(CaptureRecord record) {
   };
 }
 
+/// Builds the neutral missed-entry shape for an unanswered scheduled prompt
+/// planned at [plannedAt].
+///
+/// Shape (additive at schemaVersion 1, D010/D023/MEM038):
+/// ```json
+/// {
+///   "schemaVersion": 1,
+///   "captureId": "<plannedAt microsecondsSinceEpoch>",
+///   "startedAt": "<ISO-8601 UTC of plannedAt>",
+///   "frames": [],
+///   "punctuality": null,
+///   "note": null,
+///   "missed": true
+/// }
+/// ```
+/// The additive `missed` marker (absent on a real capture, true here) records
+/// that the day's prompt rolled over unanswered. `frames` is the unambiguous
+/// discriminator: a real capture always writes back+front, so an empty frames
+/// list paired with `missed: true` is unambiguously a rolled-over miss for a
+/// future agent (or M005's diary). schemaVersion stays 1 — `missed` is
+/// additive, not a breaking shape change.
+Map<String, dynamic> entryJsonMissed(DateTime plannedAt) {
+  return <String, dynamic>{
+    'schemaVersion': entryJsonSchemaVersion,
+    'captureId': plannedAt.microsecondsSinceEpoch.toString(),
+    'startedAt': plannedAt.toUtc().toIso8601String(),
+    'frames': <Map<String, dynamic>>[],
+    'punctuality': null,
+    'note': null,
+    'missed': true,
+  };
+}
+
+/// Returns a copy of [entryJson] with the reserved `punctuality` slot filled
+/// from [punctuality], leaving schemaVersion, captureId, startedAt, frames, and
+/// note untouched.
+///
+/// Additive fill (D010/MEM038): the schema stays version 1 and unchanged
+/// consumers keep reading it; only the previously-null `punctuality` slot is
+/// populated. The input map is not mutated.
+Map<String, dynamic> entryJsonWithPunctuality(
+  Map<String, dynamic> entryJson,
+  Punctuality punctuality,
+) {
+  return <String, dynamic>{
+    ...entryJson,
+    'punctuality': punctuality.toJson(),
+  };
+}
+
+/// Reads the parsed [data]'s punctuality slot back into a [Punctuality], or
+/// null when it was never filled.
+///
+/// Throws [FormatException] (via [Punctuality.fromJson]) on a corrupt status
+/// string, so a malformed record fails loudly at the parse boundary.
+Punctuality? entryJsonPunctuality(EntryJsonData data) {
+  final raw = data.punctuality;
+  if (raw == null) {
+    return null;
+  }
+  return Punctuality.fromJson(raw as Map<String, dynamic>);
+}
+
 /// One deserialized frame from a parsed entry.json.
 ///
 /// Mirrors a frame object: which [lens] produced it, the per-day relative
@@ -142,6 +206,8 @@ class EntryJsonFrame {
 /// Inverse of [entryJsonFromRecord]: holds the parsed [schemaVersion],
 /// [captureId], [startedAt], ordered [frames], and the reserved additive slots
 /// [punctuality] (M004) and [note] (M005), both null until those milestones.
+/// [missed] is the additive M004 marker: false for a real capture (the key is
+/// absent on disk) and true for a rolled-over unanswered prompt.
 class EntryJsonData {
   /// Creates parsed entry data with its schema version and reserved slots.
   const EntryJsonData({
@@ -151,6 +217,7 @@ class EntryJsonData {
     required this.frames,
     this.punctuality,
     this.note,
+    this.missed = false,
   });
 
   /// The schema version read from disk.
@@ -170,6 +237,11 @@ class EntryJsonData {
 
   /// Reserved M005 note slot; null until M005 populates it.
   final Object? note;
+
+  /// Additive M004 marker: true when this is a rolled-over missed entry
+  /// (unanswered scheduled prompt), false for a real capture. A real capture's
+  /// entry.json omits the key, so it parses false.
+  final bool missed;
 }
 
 /// Parses an entry.json [json] map back into [EntryJsonData].
@@ -192,6 +264,7 @@ EntryJsonData entryJsonParse(Map<String, dynamic> json) {
     ],
     punctuality: json['punctuality'],
     note: json['note'],
+    missed: json['missed'] == true,
   );
 }
 

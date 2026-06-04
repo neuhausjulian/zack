@@ -35,6 +35,16 @@ dependencies:
   cupertino_icons: ^1.0.8
   flutter:
     sdk: flutter
+  # Local notification scheduling (BSD-3, F-Droid clean per R009/NFR-6 / D020):
+  # bottoms out on AndroidX + the ThreeTenABP timezone backport -- no gms/play-
+  # services/firebase. Imported ONLY by RealNotificationScheduler (D020) so the
+  # scheduling/notification core stays plugin-free and VM-testable.
+  # Capped at <19 deliberately: from v19 the plugin pulls
+  # flutter_local_notifications_windows, which pins xml ^6.5.0 and conflicts
+  # with image ^4.9.1 (needs xml ^7). v18 has no Windows platform package, so
+  # the graph stays clean; this is an Android-only app (D020) and v18 supports
+  # zonedSchedule + AndroidScheduleMode + exact-alarm graceful-degrade.
+  flutter_local_notifications: ^18.0.1
   # Localization machinery (gen-l10n) — registered in M001 (R004 / MEM005);
   # real strings land in S03.
   flutter_localizations:
@@ -66,6 +76,11 @@ dependencies:
   # per R009/NFR-6). Imported only by the PickedTreeStore seam (S02) so the
   # persisted-grant URI survives process death; pinned exactly (MEM bus-factor).
   shared_preferences: 2.5.3
+  # Pure-Dart IANA timezone database (BSD-2, F-Droid clean per R009/NFR-6 /
+  # D020): no native code, no gms/play-services. Imported ONLY by
+  # RealNotificationScheduler (D020) to resolve the local zone for zonedSchedule.
+  # Held at ^0.10.1 to satisfy flutter_local_notifications ^18 (timezone <0.11).
+  timezone: ^0.10.1
 
 dev_dependencies:
   # Codegen surfaces (build_runner drives freezed + riverpod_generator).

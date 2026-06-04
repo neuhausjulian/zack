@@ -199,6 +199,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Take another'**
   String get captureTakeAnother;
+
+  /// Title of the once-a-day local notification (S02/D020) that reminds the user to capture their diary entry. Tapping it opens /capture. Diverges EN ('Time for today's Zack') vs DE ('Dein Zack wartet') so the gen-l10n DE!=EN proof asserts a real translation, not a shared word (R004/MEM017).
+  ///
+  /// In en, this message translates to:
+  /// **'Time for today\'s Zack'**
+  String get dailyPromptNotificationTitle;
+
+  /// Body of the once-a-day local notification (S02/D020). Calm, inviting, never alarm-styled. Diverges EN vs DE so the gen-l10n DE!=EN proof asserts a real translation (R004/MEM017).
+  ///
+  /// In en, this message translates to:
+  /// **'Tap to capture this moment before the day slips away.'**
+  String get dailyPromptNotificationBody;
+
+  /// Title of the first-run onboarding flow (R013). Diverges EN ('Welcome') vs DE ('Willkommen') so the gen-l10n DE!=EN proof asserts a real translated string, not a shared word (MEM017).
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome'**
+  String get onboardingTitle;
+
+  /// Per-step prompt asking the user to grant camera permission during onboarding.
+  ///
+  /// In en, this message translates to:
+  /// **'Zack needs your camera to capture each moment, front and back at once.'**
+  String get onboardingCameraPrompt;
+
+  /// Label for the button that requests camera permission during onboarding.
+  ///
+  /// In en, this message translates to:
+  /// **'Allow camera'**
+  String get onboardingCameraButton;
+
+  /// Per-step prompt explaining the notification permission and test notification during onboarding.
+  ///
+  /// In en, this message translates to:
+  /// **'We\'ll send one gentle daily reminder so a moment never slips by.'**
+  String get onboardingNotificationPrompt;
+
+  /// Label for the button that fires the one-off test notification during onboarding.
+  ///
+  /// In en, this message translates to:
+  /// **'Send a test reminder'**
+  String get onboardingNotificationButton;
+
+  /// Prompt for the discarded test-capture step that demonstrates the dual-camera layout during onboarding. The captured frames are discarded, not saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Here\'s the dual view — your back and front camera, side by side.'**
+  String get onboardingCaptureStep;
+
+  /// Label for the button that runs the discarded demonstration capture during onboarding.
+  ///
+  /// In en, this message translates to:
+  /// **'Try the dual view'**
+  String get onboardingCaptureButton;
+
+  /// Summary line shown during onboarding stating the surfaced default reminder window (09:00-22:00). The start and end placeholders are plain time strings.
+  ///
+  /// In en, this message translates to:
+  /// **'Your daily reminder window runs from {start} to {end}.'**
+  String onboardingWindowSummary(String start, String end);
+
+  /// Neutral, non-alarming message shown during onboarding when a camera or notification permission is denied. Mirrors the captureMissedPermissionDenied tone — factual and calm, never alarm-styled or red. The finish button stays enabled (R010 treatment).
+  ///
+  /// In en, this message translates to:
+  /// **'No problem — you can enable access later in settings. You can still finish setup.'**
+  String get onboardingPermissionDenied;
+
+  /// Label for the finish button that completes onboarding and navigates to the capture screen.
+  ///
+  /// In en, this message translates to:
+  /// **'Get started'**
+  String get onboardingFinishButton;
 }
 
 class _AppLocalizationsDelegate

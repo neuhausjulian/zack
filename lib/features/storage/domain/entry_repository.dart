@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:zack/features/capture/domain/capture_record.dart';
+import 'package:zack/features/scheduling/domain/punctuality.dart';
 
 /// The app-level port the capture flow uses to persist one [CaptureRecord].
 ///
@@ -12,10 +13,8 @@ import 'package:zack/features/capture/domain/capture_record.dart';
 /// this interface on top of saf_util/saf_stream and translates plugin failures
 /// into the typed errors below at the adapter boundary.
 ///
-/// Single-method by design: the minimal persist entrypoint, kept as a type (not
-/// a top-level function) so a fake and a real adapter each provide their own
-/// implementation.
-// ignore: one_member_abstracts
+/// Kept as a type (not a top-level function) so a fake and a real adapter each
+/// provide their own implementation of the persist + missed-entry contract.
 abstract interface class EntryRepository {
   /// Persists [record] into the user-picked tree, stripping GPS metadata from
   /// the photos unless [geoEnabled] is true, and returns the [PersistedEntry]
@@ -25,6 +24,10 @@ abstract interface class EntryRepository {
   /// LAST as the commit marker: if persistence is interrupted, a photo-only
   /// folder is left without an entry.json and is therefore not a valid entry.
   ///
+  /// When [punctuality] is non-null (a scheduled capture answering its prompt),
+  /// the reserved entry.json `punctuality` slot is filled additively at
+  /// schemaVersion 1; when null (a spontaneous capture) the slot stays null.
+  ///
   /// Throws [StorageNoFolderPicked] when no destination tree has been chosen,
   /// [StorageFolderUnreachable] when the chosen tree cannot be opened,
   /// [StorageWriteFailed] when a photo or entry.json write fails, or
@@ -32,7 +35,20 @@ abstract interface class EntryRepository {
   Future<PersistedEntry> persist(
     CaptureRecord record, {
     required bool geoEnabled,
+    Punctuality? punctuality,
   });
+
+  /// Records a neutral missed entry for an unanswered scheduled prompt planned
+  /// at [plannedAt], writing ONLY the entry.json commit marker (no photos) via
+  /// `entryJsonMissed`, and returns the [PersistedEntry] with empty back/front
+  /// paths and the entry.json path.
+  ///
+  /// The on-disk record (frames:[] + missed:true) is the durable marker that a
+  /// day's prompt rolled over unanswered. Throws the same typed storage errors
+  /// as [persist] — [StorageNoFolderPicked] when no tree is chosen and
+  /// [StorageFolderUnreachable] when the chosen tree cannot be opened — so a
+  /// failure to record a miss is visible, not silent.
+  Future<PersistedEntry> persistMissed(DateTime plannedAt);
 }
 
 /// The result of a successful [EntryRepository.persist]: the day folder name

@@ -5,7 +5,8 @@
 #
 # Pipeline: checkout -> Java -> Flutter pinned via .fvmrc -> pub get ->
 # BOTH codegen surfaces (build_runner + gen-l10n) -> dual-surface drift check
-# -> analyze (zero warnings) -> test (with coverage, reported not gated).
+# -> analyze (zero warnings) -> test (with coverage) -> coverage gate over the
+# M004 scheduling/punctuality engine (active as of M004/S01).
 #
 # The Flutter SDK version is pinned from .fvmrc (the same pin FVM uses locally)
 # via kuhnroyal/flutter-fvm-config-action, then installed by subosito/flutter-action.
@@ -112,10 +113,28 @@ jobs:
       - name: Analyze (zero warnings under very_good_analysis)
         run: flutter analyze
 
-      - name: Test (with coverage — reported, NOT gated)
-        # Coverage is collected for visibility (D006) but no threshold gates the
-        # build in M001; the gate lands in M004 when scheduling logic arrives.
+      - name: Test (with coverage)
+        # Coverage is collected for visibility (D006) and, as of M004/S01, the
+        # scheduling/punctuality sources are gated by the step below. This step
+        # produces coverage/lcov.info; the gate reuses it without re-running.
         run: flutter test --coverage
+
+      - name: Coverage gate (scheduling/punctuality)
+        # M004/S01 (D006/R005): enforce a 90% line-coverage floor on the
+        # pure-logic scheduling engine (window/picker/punctuality + store ports).
+        # Reuses the coverage/lcov.info just produced above — does NOT re-run the
+        # suite. Fails loudly, naming any in-scope source below threshold.
+        run: bash scripts/verify_coverage_gate.sh
+
+      - name: F-Droid cleanliness gate (resolved Android classpath)
+        # M004/S02 (D017/D020, R009/NFR-6): S02 adds the
+        # flutter_local_notifications + timezone deps, so the F-Droid gate must
+        # run in CI from now on to keep the resolved Android classpath free of
+        # gms/play-services/firebase. The script owns its own pipeline and SKIPs
+        # exit-0 off-SDK (no Android SDK on this Flutter-only runner per D017);
+        # the strong classpath grep runs on the UAT machine. Wired here so a
+        # future dep bump that pulls a proprietary surface fails loudly.
+        run: bash scripts/verify_fdroid_clean.sh
 
       - name: Upload coverage artifact
         if: always()

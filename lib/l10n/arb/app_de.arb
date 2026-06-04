@@ -16,5 +16,17 @@
   "captureStorageUnreachable": "Verbinde deinen Speicherordner erneut, um weiter zu speichern.",
   "captureStorageWriteFailed": "Speichern fehlgeschlagen. Versuche die Aufnahme erneut.",
   "captureGeoStripFailed": "Standortdaten konnten nicht entfernt werden, daher wurde das Foto nicht gespeichert.",
-  "captureTakeAnother": "Weitere Aufnahme"
+  "captureTakeAnother": "Weitere Aufnahme",
+  "dailyPromptNotificationTitle": "Dein Zack wartet",
+  "dailyPromptNotificationBody": "Tippe, um diesen Moment festzuhalten, bevor der Tag vergeht.",
+  "onboardingTitle": "Willkommen",
+  "onboardingCameraPrompt": "Zack braucht deine Kamera, um jeden Moment festzuhalten — vorne und hinten zugleich.",
+  "onboardingCameraButton": "Kamera erlauben",
+  "onboardingNotificationPrompt": "Wir senden eine sanfte tägliche Erinnerung, damit dir kein Moment entgeht.",
+  "onboardingNotificationButton": "Testerinnerung senden",
+  "onboardingCaptureStep": "Hier die Doppelansicht — deine Rück- und Frontkamera nebeneinander.",
+  "onboardingCaptureButton": "Doppelansicht testen",
+  "onboardingWindowSummary": "Dein tägliches Erinnerungsfenster läuft von {start} bis {end}.",
+  "onboardingPermissionDenied": "Kein Problem — du kannst den Zugriff später in den Einstellungen aktivieren. Du kannst die Einrichtung trotzdem abschließen.",
+  "onboardingFinishButton": "Los geht's"
 }

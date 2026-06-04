@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import 'package:image/image.dart' as image;
 import 'package:zack/features/capture/domain/camera_lens.dart';
 import 'package:zack/features/capture/domain/capture_record.dart';
+import 'package:zack/features/scheduling/domain/punctuality.dart';
 import 'package:zack/features/storage/data/geo_exif_strip.dart';
 import 'package:zack/features/storage/domain/entry_json.dart';
 import 'package:zack/features/storage/domain/entry_repository.dart';
@@ -43,6 +44,7 @@ class FakeEntryRepository implements EntryRepository {
   Future<PersistedEntry> persist(
     CaptureRecord record, {
     required bool geoEnabled,
+    Punctuality? punctuality,
   }) async {
     final dayFolder = _dayFolderName(record.startedAt);
     final dayDir = Directory('${tree.path}/$dayFolder')
@@ -68,8 +70,14 @@ class FakeEntryRepository implements EntryRepository {
     // photo-only folder to a valid entry. Named per-capture so a second
     // same-day capture cannot overwrite this capture's metadata.
     final entryJsonName = entryJsonFileName(record.startedAt);
-    final entryJson = const JsonEncoder.withIndent('  ')
-        .convert(entryJsonFromRecord(record));
+    // Mirror the real adapter: fill the reserved punctuality slot additively
+    // when this capture answered a scheduled prompt, else leave it null.
+    final baseJson = entryJsonFromRecord(record);
+    final entryJson = const JsonEncoder.withIndent('  ').convert(
+      punctuality == null
+          ? baseJson
+          : entryJsonWithPunctuality(baseJson, punctuality),
+    );
     File('${dayDir.path}/$entryJsonName').writeAsStringSync(entryJson);
 
     return PersistedEntry(
@@ -78,6 +86,28 @@ class FakeEntryRepository implements EntryRepository {
           '$dayFolder/${entryFileName(record.startedAt, CameraLens.back)}',
       frontFile:
           '$dayFolder/${entryFileName(record.startedAt, CameraLens.front)}',
+      entryFile: '$dayFolder/$entryJsonName',
+    );
+  }
+
+  @override
+  Future<PersistedEntry> persistMissed(DateTime plannedAt) async {
+    // Mirror the real adapter: write ONLY the entry.json commit marker (no
+    // photos) under the UTC day folder, so frames:[] + missed:true is the
+    // durable on-disk record of a rolled-over miss.
+    final dayFolder = _dayFolderName(plannedAt);
+    final dayDir = Directory('${tree.path}/$dayFolder')
+      ..createSync(recursive: true);
+
+    final entryJsonName = entryJsonFileName(plannedAt);
+    final entryJson = const JsonEncoder.withIndent('  ')
+        .convert(entryJsonMissed(plannedAt));
+    File('${dayDir.path}/$entryJsonName').writeAsStringSync(entryJson);
+
+    return PersistedEntry(
+      dayFolder: dayFolder,
+      backFile: '',
+      frontFile: '',
       entryFile: '$dayFolder/$entryJsonName',
     );
   }

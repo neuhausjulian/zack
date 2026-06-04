@@ -8,9 +8,11 @@ import 'package:zack/app.dart';
 import 'package:zack/core/routing/app_router.dart';
 import 'package:zack/features/capture/presentation/capture_controller.dart';
 import 'package:zack/features/capture/presentation/capture_screen.dart';
+import 'package:zack/features/onboarding/data/onboarding_store_provider.dart';
 import 'package:zack/l10n/gen/app_localizations.dart';
 
 import 'features/capture/data/fake_camera_platform.dart';
+import 'features/onboarding/data/fake_onboarding_store.dart';
 
 /// Integration leg of the S02 proof: boots the FULL assembled app
 /// (`ProviderScope` + [ZackApp] + go_router + theme + gen-l10n) and drives
@@ -52,7 +54,15 @@ Future<BuildContext> bootAndNavigateToCapture(
 
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [cameraPlatformProvider.overrideWithValue(fake)],
+      overrides: [
+        cameraPlatformProvider.overrideWithValue(fake),
+        // Boot as a completed install — the realistic post-onboarding state
+        // and the only one where `/` lands on capture; a fresh install is
+        // redirected to onboarding by the T03 gate. This keeps the route proof
+        // asserting the capture path it targets.
+        onboardingStoreProvider
+            .overrideWithValue(FakeOnboardingStore(completed: true)),
+      ],
       child: const ZackApp(),
     ),
   );

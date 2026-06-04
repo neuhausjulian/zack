@@ -64,4 +64,47 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get captureTakeAnother => 'Weitere Aufnahme';
+
+  @override
+  String get dailyPromptNotificationTitle => 'Dein Zack wartet';
+
+  @override
+  String get dailyPromptNotificationBody =>
+      'Tippe, um diesen Moment festzuhalten, bevor der Tag vergeht.';
+
+  @override
+  String get onboardingTitle => 'Willkommen';
+
+  @override
+  String get onboardingCameraPrompt =>
+      'Zack braucht deine Kamera, um jeden Moment festzuhalten — vorne und hinten zugleich.';
+
+  @override
+  String get onboardingCameraButton => 'Kamera erlauben';
+
+  @override
+  String get onboardingNotificationPrompt =>
+      'Wir senden eine sanfte tägliche Erinnerung, damit dir kein Moment entgeht.';
+
+  @override
+  String get onboardingNotificationButton => 'Testerinnerung senden';
+
+  @override
+  String get onboardingCaptureStep =>
+      'Hier die Doppelansicht — deine Rück- und Frontkamera nebeneinander.';
+
+  @override
+  String get onboardingCaptureButton => 'Doppelansicht testen';
+
+  @override
+  String onboardingWindowSummary(String start, String end) {
+    return 'Dein tägliches Erinnerungsfenster läuft von $start bis $end.';
+  }
+
+  @override
+  String get onboardingPermissionDenied =>
+      'Kein Problem — du kannst den Zugriff später in den Einstellungen aktivieren. Du kannst die Einrichtung trotzdem abschließen.';
+
+  @override
+  String get onboardingFinishButton => 'Los geht\'s';
 }

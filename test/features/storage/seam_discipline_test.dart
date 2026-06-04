@@ -31,6 +31,17 @@ void main() {
     'package:shared_preferences': {
       'lib/features/storage/data/shared_prefs_picked_tree_store.dart',
       'lib/features/storage/data/shared_prefs_geo_tag_preference_store.dart',
+      'lib/features/scheduling/data/shared_prefs_schedule_config_store.dart',
+      'lib/features/scheduling/data/shared_prefs_schedule_state_store.dart',
+      'lib/features/onboarding/data/shared_prefs_onboarding_store.dart',
+    },
+    // D020/MEM023: the notification + timezone plugins are confined to the
+    // single real adapter so the scheduling/notification core stays plugin-free.
+    'package:flutter_local_notifications': {
+      'lib/features/notifications/data/real_notification_scheduler.dart',
+    },
+    'package:timezone': {
+      'lib/features/notifications/data/real_notification_scheduler.dart',
     },
   };
 
@@ -39,6 +50,13 @@ void main() {
   const pluginFreeSubtrees = <String>[
     'lib/features/capture/',
     'lib/features/storage/domain/',
+    'lib/features/scheduling/domain/',
+    'lib/features/notifications/domain/',
+    // S04: onboarding/data legitimately holds the prefs adapter, so the
+    // sanctioned importer is allow-listed above; the flow/controller (presentation)
+    // and any domain logic must stay plugin-free.
+    'lib/features/onboarding/presentation/',
+    'lib/features/onboarding/domain/',
   ];
 
   /// Resolves the repo root (the dir containing `lib/` and `pubspec.yaml`).

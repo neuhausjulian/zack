@@ -9,6 +9,8 @@ import 'package:zack/features/capture/domain/capture_record.dart';
 import 'package:zack/features/capture/domain/capture_state.dart';
 import 'package:zack/features/capture/domain/missed_reason.dart';
 import 'package:zack/features/capture/domain/storage_failure_kind.dart';
+import 'package:zack/features/scheduling/data/schedule_state_store_provider.dart';
+import 'package:zack/features/scheduling/domain/punctuality.dart';
 import 'package:zack/features/storage/data/entry_repository_provider.dart';
 import 'package:zack/features/storage/data/geo_tag_preference_store_provider.dart';
 import 'package:zack/features/storage/domain/entry_repository.dart';
@@ -98,13 +100,35 @@ class CaptureController extends _$CaptureController {
   Future<void> persistRecord(CaptureRecord record) async {
     final repo = ref.read(entryRepositoryProvider);
     final store = ref.read(geoTagPreferenceStoreProvider);
+    final scheduleStore = ref.read(scheduleStateStoreProvider);
 
     state = const CaptureState.persisting();
     final geoEnabled = await store.readGeoEnabled();
 
+    // Scheduled-vs-spontaneous discriminator (D023, R001): if a plan exists for
+    // this capture's local calendar date, this capture answers it — compute its
+    // punctuality against the planned instant. Otherwise the capture is
+    // spontaneous and the slot stays null.
+    final planned = await scheduleStore.readPlanned();
+    final answersPlan = planned != null &&
+        _isSameLocalDay(planned.forDate, record.startedAt);
+    final punctuality = answersPlan
+        ? computePunctuality(planned.plannedAt, record.startedAt)
+        : null;
+
     try {
-      final entry = await repo.persist(record, geoEnabled: geoEnabled);
+      final entry = await repo.persist(
+        record,
+        geoEnabled: geoEnabled,
+        punctuality: punctuality,
+      );
       state = CaptureState.persisted(entry);
+      // Clearing the plan is the durable 'answered' signal MissedEntrySweep
+      // keys off; only do it once the entry committed, and only for a capture
+      // that actually answered today's plan.
+      if (answersPlan) {
+        await scheduleStore.clearPlanned();
+      }
     } on StorageNoFolderPicked {
       state = CaptureState.needsFolderPick(record);
     } on StorageFolderUnreachable {
@@ -152,5 +176,18 @@ class CaptureController extends _$CaptureController {
     } finally {
       await session.dispose();
     }
+  }
+
+  /// Whether [a] and [b] fall on the same local calendar day (Y/M/D).
+  ///
+  /// Both instants are compared in local time so the "is this capture answering
+  /// today's plan" decision uses the user's wall-clock day — matching how the
+  /// plan's `forDate` is drawn for the local calendar date.
+  static bool _isSameLocalDay(DateTime a, DateTime b) {
+    final localA = a.toLocal();
+    final localB = b.toLocal();
+    return localA.year == localB.year &&
+        localA.month == localB.month &&
+        localA.day == localB.day;
   }
 }
