@@ -8,6 +8,10 @@ import 'package:zack/features/capture/domain/camera_lens.dart';
 import 'package:zack/features/capture/domain/capture_record.dart';
 import 'package:zack/features/capture/domain/capture_state.dart';
 import 'package:zack/features/capture/domain/missed_reason.dart';
+import 'package:zack/features/capture/domain/storage_failure_kind.dart';
+import 'package:zack/features/storage/data/entry_repository_provider.dart';
+import 'package:zack/features/storage/data/geo_tag_preference_store_provider.dart';
+import 'package:zack/features/storage/domain/entry_repository.dart';
 
 part 'capture_controller.g.dart';
 
@@ -47,8 +51,9 @@ class CaptureController extends _$CaptureController {
   /// Captures one image from the back camera, then one from the front, in that
   /// strict order, and publishes the result through [state].
   ///
-  /// On success [state] ends as [CaptureState.captured] carrying a
-  /// [CaptureRecord] whose `frames` are `[back, front]`. On a denied or
+  /// On success the captured [CaptureRecord] is routed straight into
+  /// [persistRecord], so [state] ends as [CaptureState.persisted] (or one of
+  /// the neutral, recoverable persist-failure states). On a denied or
   /// permanently-denied permission it ends as [CaptureState.missed] with the
   /// matching [MissedReason] and no files beyond what an earlier successful
   /// lens already wrote for this attempt.
@@ -56,24 +61,76 @@ class CaptureController extends _$CaptureController {
     final platform = ref.read(cameraPlatformProvider);
     final startedAt = DateTime.now();
 
+    final CaptureRecord record;
     try {
       final back = await _captureLens(platform, CameraLens.back, startedAt);
       final front = await _captureLens(platform, CameraLens.front, startedAt);
 
-      state = CaptureState.captured(
-        CaptureRecord(
-          captureId: startedAt.microsecondsSinceEpoch.toString(),
-          startedAt: startedAt,
-          frames: [back, front],
-        ),
+      record = CaptureRecord(
+        captureId: startedAt.microsecondsSinceEpoch.toString(),
+        startedAt: startedAt,
+        frames: [back, front],
       );
     } on CameraPermissionPermanentlyDenied {
       state = const CaptureState.missed(
         MissedReason.permissionPermanentlyDenied,
       );
+      return;
     } on CameraPermissionDenied {
       state = const CaptureState.missed(MissedReason.permissionDenied);
+      return;
     }
+
+    await persistRecord(record);
+  }
+
+  /// Durably persists [record] through the [EntryRepository], honouring the
+  /// off-by-default geo-tag preference, and maps each typed storage error to
+  /// its matching neutral [CaptureState] (R010/D018).
+  ///
+  /// Public so the UI can retry the same pending record after the user picks a
+  /// folder ([CaptureState.needsFolderPick]), reconnects an unreachable one
+  /// ([CaptureState.folderUnreachable]), or dismisses a generic/geo-strip
+  /// failure ([CaptureState.persistFailed]) — without re-running the camera.
+  /// The controller only reads providers, so it stays plugin-free: the four
+  /// typed errors are translated into observable states here rather than
+  /// thrown.
+  Future<void> persistRecord(CaptureRecord record) async {
+    final repo = ref.read(entryRepositoryProvider);
+    final store = ref.read(geoTagPreferenceStoreProvider);
+
+    state = const CaptureState.persisting();
+    final geoEnabled = await store.readGeoEnabled();
+
+    try {
+      final entry = await repo.persist(record, geoEnabled: geoEnabled);
+      state = CaptureState.persisted(entry);
+    } on StorageNoFolderPicked {
+      state = CaptureState.needsFolderPick(record);
+    } on StorageFolderUnreachable {
+      state = CaptureState.folderUnreachable(record);
+    } on StorageWriteFailed {
+      state = CaptureState.persistFailed(
+        StorageFailureKind.writeFailed,
+        record,
+      );
+    } on GeoStripFailed {
+      state = CaptureState.persistFailed(
+        StorageFailureKind.geoStripFailed,
+        record,
+      );
+    }
+  }
+
+  /// Resets the controller back to [CaptureState.idle] so the user can start a
+  /// fresh capture.
+  ///
+  /// Drives the "done / take another" affordance the UI shows on the terminal
+  /// result and saved-confirmation states (and on the neutral recoverable
+  /// failure states as a way out): without this, those states have no path back
+  /// to idle and the screen is stuck on the confirmation with no shutter.
+  void reset() {
+    state = const CaptureState.idle();
   }
 
   /// Opens [lens], captures one frame, disposes the session, and returns the

@@ -39,4 +39,29 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get captureMissedPermissionPermanentlyDenied =>
       'Capture missed — enable camera access in system settings to capture.';
+
+  @override
+  String get captureGeoToggleLabel => 'Save location in photos';
+
+  @override
+  String get captureFolderPickPrompt =>
+      'Choose a folder to save your diary entries.';
+
+  @override
+  String get captureFolderPickButton => 'Choose folder';
+
+  @override
+  String get captureStorageUnreachable =>
+      'Reconnect your storage folder to keep saving entries.';
+
+  @override
+  String get captureStorageWriteFailed =>
+      'Saving failed. Try the capture again.';
+
+  @override
+  String get captureGeoStripFailed =>
+      'Could not remove location data, so the photo was not saved.';
+
+  @override
+  String get captureTakeAnother => 'Take another';
 }

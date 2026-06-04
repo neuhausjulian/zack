@@ -9,5 +9,12 @@
   "captureResultBackLabel": "Foto Rückkamera",
   "captureResultFrontLabel": "Foto Frontkamera",
   "captureMissedPermissionDenied": "Aufnahme verpasst — Kamerazugriff wurde verweigert.",
-  "captureMissedPermissionPermanentlyDenied": "Aufnahme verpasst — aktiviere den Kamerazugriff in den Systemeinstellungen, um aufzunehmen."
+  "captureMissedPermissionPermanentlyDenied": "Aufnahme verpasst — aktiviere den Kamerazugriff in den Systemeinstellungen, um aufzunehmen.",
+  "captureGeoToggleLabel": "Standort in Fotos speichern",
+  "captureFolderPickPrompt": "Wähle einen Ordner zum Speichern deiner Tagebucheinträge.",
+  "captureFolderPickButton": "Ordner wählen",
+  "captureStorageUnreachable": "Verbinde deinen Speicherordner erneut, um weiter zu speichern.",
+  "captureStorageWriteFailed": "Speichern fehlgeschlagen. Versuche die Aufnahme erneut.",
+  "captureGeoStripFailed": "Standortdaten konnten nicht entfernt werden, daher wurde das Foto nicht gespeichert.",
+  "captureTakeAnother": "Weitere Aufnahme"
 }

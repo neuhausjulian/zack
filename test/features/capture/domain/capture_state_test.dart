@@ -18,6 +18,14 @@ String describe(CaptureState state) => switch (state) {
       CaptureCapturing(:final lens) => 'capturing:${lens.name}',
       CaptureCaptured(:final record) => 'captured:${record.captureId}',
       CaptureMissed(:final reason) => 'missed:${reason.name}',
+      CapturePersisting() => 'persisting',
+      CapturePersisted(:final entry) => 'persisted:${entry.dayFolder}',
+      CaptureNeedsFolderPick(:final pendingRecord) =>
+        'needsFolderPick:${pendingRecord.captureId}',
+      CaptureFolderUnreachable(:final pendingRecord) =>
+        'folderUnreachable:${pendingRecord.captureId}',
+      CapturePersistFailed(:final kind, :final pendingRecord) =>
+        'persistFailed:${kind.name}:${pendingRecord.captureId}',
     };
 
 void main() {

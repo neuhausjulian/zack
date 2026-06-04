@@ -157,6 +157,48 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Capture missed — enable camera access in system settings to capture.'**
   String get captureMissedPermissionPermanentlyDenied;
+
+  /// Label for the off-by-default geo-tag toggle on the capture screen (R009/FR-36/FR-37). When on, the captured photo keeps its embedded location; when off (the default), the GPS strip path runs.
+  ///
+  /// In en, this message translates to:
+  /// **'Save location in photos'**
+  String get captureGeoToggleLabel;
+
+  /// Guided prompt shown the first time a capture needs to persist but no storage folder has been picked yet. Calm and instructional, never an error — the first persist is gated on a folder pick (R010 neutral treatment).
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a folder to save your diary entries.'**
+  String get captureFolderPickPrompt;
+
+  /// Label for the button that opens the SAF folder picker from the guided folder-pick prompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose folder'**
+  String get captureFolderPickButton;
+
+  /// Neutral, recoverable state shown when the previously picked storage folder is no longer reachable (e.g. removed SD card, revoked grant). Must stay neutral (R010 treatment), never alarm-styled or red.
+  ///
+  /// In en, this message translates to:
+  /// **'Reconnect your storage folder to keep saving entries.'**
+  String get captureStorageUnreachable;
+
+  /// Neutral, recoverable state shown when a write to the storage folder failed. Must stay neutral (R010 treatment), never alarm-styled or red.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving failed. Try the capture again.'**
+  String get captureStorageWriteFailed;
+
+  /// Neutral, recoverable state shown when stripping location data from the photo failed; the photo was intentionally not saved rather than leak location. Must stay neutral (R010 treatment), never alarm-styled or red.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not remove location data, so the photo was not saved.'**
+  String get captureGeoStripFailed;
+
+  /// Label for the affordance shown on the captured-result and saved-confirmation states that returns the screen to idle so the user can start a fresh capture. Without it the result/saved view has no path back and the screen is stuck on the confirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Take another'**
+  String get captureTakeAnother;
 }
 
 class _AppLocalizationsDelegate

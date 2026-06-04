@@ -159,7 +159,7 @@ final class CaptureControllerProvider
   }
 }
 
-String _$captureControllerHash() => r'b1ee62a5d4f4f92b835ff3b89c080d225c3a5e5d';
+String _$captureControllerHash() => r'd47923d56259bc7671a9570c8a81d7ce12b009fe';
 
 /// Drives the sequential back→front dual-camera capture and exposes progress as
 /// an exhaustive [CaptureState] union.
