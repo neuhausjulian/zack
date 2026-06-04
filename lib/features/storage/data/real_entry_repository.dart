@@ -24,9 +24,10 @@ import 'package:zack/features/storage/domain/entry_repository.dart';
 ///
 /// It mirrors `FakeEntryRepository`'s persist sequence EXACTLY -- resolve the
 /// stored tree, verify reachability, mkdirp the YYYY-MM-DD day folder, write
-/// back.jpg then front.jpg (stripping GPS when geo is off), and write
-/// entry.json LAST as the commit marker -- but against a real user-picked SAF
-/// tree instead of a temp dir. The contract is proven on the fake under the
+/// the timestamp-named back then front photos (stripping GPS when geo is off),
+/// and write entry.json LAST as the commit marker -- but against a real
+/// user-picked SAF tree instead of a temp dir. The contract is proven on the
+/// fake under the
 /// VM; this binding is proven on-device at milestone UAT (D006/MEM006:
 /// analyze-only in CI, no emulator).
 class RealEntryRepository implements EntryRepository {
@@ -92,7 +93,7 @@ class RealEntryRepository implements EntryRepository {
     // marker. The source path is an app-temp file the camera adapter wrote, a
     // plain dart:io path -- NOT a SAF uri -- so it is read with dart:io File.
     for (final frame in record.frames) {
-      final fileName = entryFileNameForLens(frame.lens);
+      final fileName = entryFileName(record.startedAt, frame.lens);
       final sourceBytes = await File(frame.filePath).readAsBytes();
       // stripGpsExif throws GeoStripFailed on a strip failure; let it
       // propagate so persist aborts rather than leaking a geotagged photo.
@@ -115,13 +116,16 @@ class RealEntryRepository implements EntryRepository {
     }
 
     // entry.json LAST: its presence is the commit marker that promotes a
-    // photo-only folder to a valid entry. Same 2-space indent as the fake.
+    // photo-only folder to a valid entry. Named per-capture (same timestamp
+    // prefix as the photos) so a second same-day capture cannot overwrite this
+    // capture's metadata. Same 2-space indent as the fake.
+    final entryJsonName = entryJsonFileName(record.startedAt);
     final entryJson = const JsonEncoder.withIndent('  ')
         .convert(entryJsonFromRecord(record));
     try {
       await _safStream.writeFileBytes(
         dayDirUri,
-        'entry.json',
+        entryJsonName,
         'application/json',
         utf8.encode(entryJson),
       );
@@ -131,9 +135,11 @@ class RealEntryRepository implements EntryRepository {
 
     return PersistedEntry(
       dayFolder: dayFolder,
-      backFile: '$dayFolder/${entryFileNameForLens(CameraLens.back)}',
-      frontFile: '$dayFolder/${entryFileNameForLens(CameraLens.front)}',
-      entryFile: '$dayFolder/entry.json',
+      backFile:
+          '$dayFolder/${entryFileName(record.startedAt, CameraLens.back)}',
+      frontFile:
+          '$dayFolder/${entryFileName(record.startedAt, CameraLens.front)}',
+      entryFile: '$dayFolder/$entryJsonName',
     );
   }
 

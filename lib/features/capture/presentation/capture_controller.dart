@@ -122,6 +122,17 @@ class CaptureController extends _$CaptureController {
     }
   }
 
+  /// Resets the controller back to [CaptureState.idle] so the user can start a
+  /// fresh capture.
+  ///
+  /// Drives the "done / take another" affordance the UI shows on the terminal
+  /// result and saved-confirmation states (and on the neutral recoverable
+  /// failure states as a way out): without this, those states have no path back
+  /// to idle and the screen is stuck on the confirmation with no shutter.
+  void reset() {
+    state = const CaptureState.idle();
+  }
+
   /// Opens [lens], captures one frame, disposes the session, and returns the
   /// recorded [CapturedFrame]. Emits `capturing(lens)` before opening.
   Future<CapturedFrame> _captureLens(

@@ -44,13 +44,16 @@ void main() {
       expect(DateTime.parse(encoded), startedAt);
     });
 
-    test('derives relative file names from lens, not the temp path', () {
+    test('derives timestamp-named files from lens + startedAt, not temp path',
+        () {
       final frames = entryJsonFromRecord(record())['frames'] as List<dynamic>;
       expect(frames, hasLength(2));
+      // startedAt is a UTC instant, so the offset token is the deterministic
+      // _0000; the name carries the date/time prefix, not the temp path.
       expect((frames[0] as Map)['lens'], 'back');
-      expect((frames[0] as Map)['file'], 'back.jpg');
+      expect((frames[0] as Map)['file'], '2026-06-03_08-30-00_0000_back.jpg');
       expect((frames[1] as Map)['lens'], 'front');
-      expect((frames[1] as Map)['file'], 'front.jpg');
+      expect((frames[1] as Map)['file'], '2026-06-03_08-30-00_0000_front.jpg');
     });
 
     test('reserves punctuality and note as present null slots', () {
@@ -75,9 +78,9 @@ void main() {
 
       // Back first, then front -- ordering is part of the frozen contract.
       expect(parsed.frames[0].lens, CameraLens.back);
-      expect(parsed.frames[0].file, 'back.jpg');
+      expect(parsed.frames[0].file, '2026-06-03_08-30-00_0000_back.jpg');
       expect(parsed.frames[1].lens, CameraLens.front);
-      expect(parsed.frames[1].file, 'front.jpg');
+      expect(parsed.frames[1].file, '2026-06-03_08-30-00_0000_front.jpg');
 
       expect(parsed.punctuality, isNull);
       expect(parsed.note, isNull);

@@ -193,6 +193,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not remove location data, so the photo was not saved.'**
   String get captureGeoStripFailed;
+
+  /// Label for the affordance shown on the captured-result and saved-confirmation states that returns the screen to idle so the user can start a fresh capture. Without it the result/saved view has no path back and the screen is stuck on the confirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Take another'**
+  String get captureTakeAnother;
 }
 
 class _AppLocalizationsDelegate

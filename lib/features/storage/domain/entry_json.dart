@@ -11,19 +11,68 @@ import 'package:zack/features/capture/domain/capture_record.dart';
 /// only on a breaking shape change, never for an additive field.
 const int entryJsonSchemaVersion = 1;
 
-/// The per-day relative filename for [lens]: back -> back.jpg, front ->
-/// front.jpg.
+/// The per-capture, collision-free relative filename for [lens], derived from
+/// the capture instant [startedAt]:
+/// `YYYY-MM-DD_HH-MM-SS_±HHMM_back.jpg` (e.g.
+/// `2026-06-04_14-30-12_0200_back.jpg`).
 ///
 /// This is the on-disk name under the YYYY-MM-DD folder, NOT the source temp
 /// path the camera adapter produced. The serializer records this name so the
 /// entry.json frame points at the committed file, not a transient capture path.
-String entryFileNameForLens(CameraLens lens) {
-  switch (lens) {
-    case CameraLens.back:
-      return 'back.jpg';
-    case CameraLens.front:
-      return 'front.jpg';
-  }
+///
+/// Why the timestamp prefix: the day folder alone (YYYY-MM-DD) is shared by
+/// every capture on the same day, so a flat `back.jpg`/`front.jpg` let a second
+/// same-day capture overwrite the first (and its entry.json). Embedding the
+/// capture time makes each filename unique per capture and chronologically
+/// sortable; the signed offset suffix keeps it unambiguous across DST and time
+/// zones. The offset separator is `_` (not `+`) so the name stays a portable
+/// SAF/filesystem token. The instant is formatted in its OWN offset, so a
+/// device-local capture keeps the user-facing wall-clock time while a UTC
+/// instant (used in tests) renders a deterministic `_0000`. Both frames of one
+/// capture share [startedAt], so they share the prefix and differ only by the
+/// trailing lens token.
+String entryFileName(DateTime startedAt, CameraLens lens) {
+  final lensToken = switch (lens) {
+    CameraLens.back => 'back',
+    CameraLens.front => 'front',
+  };
+  return '${_captureStamp(startedAt)}_$lensToken.jpg';
+}
+
+/// The per-capture entry.json commit-marker filename, derived from [startedAt]:
+/// `YYYY-MM-DD_HH-MM-SS_±HHMM_entry.json`.
+///
+/// Shares the photos' timestamp prefix so a capture's three files (back, front,
+/// entry.json) cluster together when the day folder is sorted by name. Per
+/// capture, NOT per day: the day folder (YYYY-MM-DD) is shared by every capture
+/// on that day, so a flat `entry.json` let a second same-day capture overwrite
+/// the first capture's metadata even after the photo names were made unique.
+/// Naming the commit marker per capture keeps each capture's metadata intact
+/// while preserving the written-last semantics within that capture.
+String entryJsonFileName(DateTime startedAt) =>
+    '${_captureStamp(startedAt)}_entry.json';
+
+/// Formats [instant] as `YYYY-MM-DD_HH-MM-SS_±HHMM` using its own fields and
+/// [DateTime.timeZoneOffset].
+///
+/// Dart's [DateTime] has only two zones — UTC or local — so [instant]'s offset
+/// is either `+00:00` (a UTC instant, e.g. in tests) or the device offset (a
+/// local instant from `DateTime.now()` in production). Date and time use the
+/// instant's own fields so a device-local capture reflects the wall-clock time
+/// the user experienced; the signed offset suffix makes the stamp globally
+/// unambiguous. A UTC instant renders `_0000`; a device at -05:00 renders
+/// `_-0500`.
+String _captureStamp(DateTime instant) {
+  String two(int v) => v.toString().padLeft(2, '0');
+  final date = '${instant.year.toString().padLeft(4, '0')}'
+      '-${two(instant.month)}-${two(instant.day)}';
+  final time =
+      '${two(instant.hour)}-${two(instant.minute)}-${two(instant.second)}';
+  final offset = instant.timeZoneOffset;
+  final sign = offset.isNegative ? '-' : '';
+  final absMinutes = offset.inMinutes.abs();
+  final offsetToken = '$sign${two(absMinutes ~/ 60)}${two(absMinutes % 60)}';
+  return '${date}_${time}_$offsetToken';
 }
 
 /// Serializes [record] into the frozen entry.json shape.
@@ -34,7 +83,8 @@ String entryFileNameForLens(CameraLens lens) {
 ///   "schemaVersion": 1,
 ///   "captureId": "<string>",
 ///   "startedAt": "<ISO-8601 UTC>",
-///   "frames": [{"lens": "back|front", "file": "back.jpg|front.jpg",
+///   "frames": [{"lens": "back|front",
+///               "file": "YYYY-MM-DD_HH-MM-SS_±HHMM_back|front.jpg",
 ///               "capturedAt": "<ISO-8601 UTC>"}],
 ///   "punctuality": null,
 ///   "note": null
@@ -54,7 +104,7 @@ Map<String, dynamic> entryJsonFromRecord(CaptureRecord record) {
       for (final frame in record.frames)
         <String, dynamic>{
           'lens': frame.lens.name,
-          'file': entryFileNameForLens(frame.lens),
+          'file': entryFileName(record.startedAt, frame.lens),
           'capturedAt': frame.capturedAt.toUtc().toIso8601String(),
         },
     ],
@@ -79,7 +129,8 @@ class EntryJsonFrame {
   /// The lens that produced this frame.
   final CameraLens lens;
 
-  /// The per-day relative filename (back.jpg or front.jpg).
+  /// The per-capture relative filename
+  /// (YYYY-MM-DD_HH-MM-SS_±HHMM_back|front.jpg).
   final String file;
 
   /// The instant the frame was captured (UTC).

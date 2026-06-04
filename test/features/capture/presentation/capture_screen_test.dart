@@ -146,5 +146,66 @@ void main() {
         expect(i.color, isNot(error));
       }
     });
+
+    testWidgets(
+        'saved confirmation offers a "take another" affordance that returns '
+        'to the idle shutter (no stuck confirm screen)', (tester) async {
+      final fake = FakeCameraPlatform();
+      addTearDown(() => fake.tempDir.deleteSync(recursive: true));
+      final repo = FakeEntryRepository();
+      addTearDown(() => repo.tree.deleteSync(recursive: true));
+
+      await pumpCaptureScreen(
+        tester,
+        locale: const Locale('en'),
+        fake: fake,
+        entryRepository: repo,
+        geoStore: FakeGeoTagPreferenceStore(enabled: true),
+      );
+
+      final element = tester.element(find.byType(CaptureScreen));
+      final l10n = AppLocalizations.of(element);
+      final container = ProviderScope.containerOf(element);
+
+      // Drive a capture all the way to the durable saved-confirmation terminal.
+      await tester.tap(find.text(l10n.captureSpontan));
+      for (var i = 0; i < 50; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 5)),
+        );
+        await tester.pump();
+        final s = container.read(captureControllerProvider);
+        if (s is! CaptureCapturing &&
+            s is! CapturePersisting &&
+            s is! CaptureIdle) {
+          break;
+        }
+      }
+      expect(
+        container.read(captureControllerProvider),
+        isA<CapturePersisted>(),
+        reason: 'precondition: on the saved confirmation',
+      );
+      // Settle the extended-FAB label cross-fade so the old "Capture now" label
+      // is fully gone before asserting (the spinner is gone once persisted, so
+      // this settles cleanly).
+      await tester.pumpAndSettle();
+
+      // The "take another" affordance is present and the shutter is NOT (the
+      // bug was a stuck confirm screen with no way forward).
+      expect(find.text(l10n.captureTakeAnother), findsOneWidget);
+      expect(find.text(l10n.captureSpontan), findsNothing);
+
+      // Tapping it returns the screen to idle: the Spontan shutter is back.
+      await tester.tap(find.text(l10n.captureTakeAnother));
+      await tester.pumpAndSettle();
+
+      expect(
+        container.read(captureControllerProvider),
+        isA<CaptureIdle>(),
+      );
+      expect(find.text(l10n.captureSpontan), findsOneWidget);
+      expect(find.text(l10n.captureTakeAnother), findsNothing);
+    });
   });
 }

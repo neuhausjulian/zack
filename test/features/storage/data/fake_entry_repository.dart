@@ -20,9 +20,9 @@ import 'package:zack/features/storage/domain/entry_repository.dart';
 /// proven on real bytes with no SAF/plugin. The real adapter lands in S02.
 ///
 /// [persist] computes the YYYY-MM-DD folder from `record.startedAt.toUtc()`,
-/// writes back.jpg then front.jpg (running each through `stripGpsExif` when
-/// `geoEnabled` is false), and ONLY THEN writes entry.json as the commit
-/// marker. Tests delete [tree] in tearDown.
+/// writes the timestamp-named back then front photos (running each through
+/// `stripGpsExif` when `geoEnabled` is false), and ONLY THEN writes entry.json
+/// as the commit marker. Tests delete [tree] in tearDown.
 class FakeEntryRepository implements EntryRepository {
   /// Creates a fake whose [tree] is a fresh temp directory standing in for the
   /// picked SAF tree. Set [failPhotoWriteFor] to make that lens's photo write
@@ -52,7 +52,7 @@ class FakeEntryRepository implements EntryRepository {
     // interruption leaves a photo-only folder with no entry.json commit marker.
     final written = <CapturedFrame, String>{};
     for (final frame in record.frames) {
-      final fileName = entryFileNameForLens(frame.lens);
+      final fileName = entryFileName(record.startedAt, frame.lens);
       if (failPhotoWriteFor == frame.lens) {
         throw StorageWriteFailed(
           'fake photo write failure for ${frame.lens.name} ($fileName)',
@@ -65,16 +65,20 @@ class FakeEntryRepository implements EntryRepository {
     }
 
     // entry.json LAST: its presence is the commit marker that promotes a
-    // photo-only folder to a valid entry.
+    // photo-only folder to a valid entry. Named per-capture so a second
+    // same-day capture cannot overwrite this capture's metadata.
+    final entryJsonName = entryJsonFileName(record.startedAt);
     final entryJson = const JsonEncoder.withIndent('  ')
         .convert(entryJsonFromRecord(record));
-    File('${dayDir.path}/entry.json').writeAsStringSync(entryJson);
+    File('${dayDir.path}/$entryJsonName').writeAsStringSync(entryJson);
 
     return PersistedEntry(
       dayFolder: dayFolder,
-      backFile: '$dayFolder/${entryFileNameForLens(CameraLens.back)}',
-      frontFile: '$dayFolder/${entryFileNameForLens(CameraLens.front)}',
-      entryFile: '$dayFolder/entry.json',
+      backFile:
+          '$dayFolder/${entryFileName(record.startedAt, CameraLens.back)}',
+      frontFile:
+          '$dayFolder/${entryFileName(record.startedAt, CameraLens.front)}',
+      entryFile: '$dayFolder/$entryJsonName',
     );
   }
 

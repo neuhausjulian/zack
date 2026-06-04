@@ -61,4 +61,7 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get captureGeoStripFailed =>
       'Could not remove location data, so the photo was not saved.';
+
+  @override
+  String get captureTakeAnother => 'Take another';
 }

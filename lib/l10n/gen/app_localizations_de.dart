@@ -61,4 +61,7 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get captureGeoStripFailed =>
       'Standortdaten konnten nicht entfernt werden, daher wurde das Foto nicht gespeichert.';
+
+  @override
+  String get captureTakeAnother => 'Weitere Aufnahme';
 }

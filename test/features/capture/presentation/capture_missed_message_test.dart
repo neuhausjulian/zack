@@ -131,8 +131,8 @@ void main() {
 
   group('CaptureScreen missed arm (end-to-end via controller)', () {
     testWidgets(
-        'denied capture renders the denied message and hides the FAB (en)',
-        (tester) async {
+        'denied capture renders the denied message and offers "take another" '
+        '(en)', (tester) async {
       final fake = FakeCameraPlatform(denyWith: FakeDenial.denied);
       addTearDown(() => fake.tempDir.deleteSync(recursive: true));
 
@@ -151,15 +151,18 @@ void main() {
       expect(state, isA<CaptureMissed>());
       expect((state as CaptureMissed).reason, MissedReason.permissionDenied);
 
-      // The matching localized message is on screen; the shutter is hidden.
+      // The matching localized message is on screen; the missed state is no
+      // longer a dead end — a "take another" FAB returns the user to idle (the
+      // raw Spontan shutter is not shown directly on the missed surface).
       final l10n = AppLocalizations.of(element);
       expect(find.text(l10n.captureMissedPermissionDenied), findsOneWidget);
-      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.text(l10n.captureTakeAnother), findsOneWidget);
+      expect(find.text(l10n.captureSpontan), findsNothing);
     });
 
     testWidgets(
-        'permanently-denied capture renders the permanent message and hides '
-        'the FAB (de)', (tester) async {
+        'permanently-denied capture renders the permanent message and offers '
+        '"take another" (de)', (tester) async {
       final fake = FakeCameraPlatform(denyWith: FakeDenial.permanentlyDenied);
       addTearDown(() => fake.tempDir.deleteSync(recursive: true));
 
@@ -185,7 +188,8 @@ void main() {
         find.text(l10n.captureMissedPermissionPermanentlyDenied),
         findsOneWidget,
       );
-      expect(find.byType(FloatingActionButton), findsNothing);
+      // The missed state offers a "take another" FAB back to idle.
+      expect(find.text(l10n.captureTakeAnother), findsOneWidget);
     });
   });
 }

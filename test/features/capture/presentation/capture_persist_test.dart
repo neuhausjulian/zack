@@ -176,23 +176,27 @@ void main() {
         isA<CapturePersisted>(),
       );
 
-      // The repo wrote the three-file day folder on real bytes: back.jpg,
-      // front.jpg, then entry.json (the commit marker) — and entry.json is
-      // non-empty.
+      // The repo wrote the three-file day folder on real bytes: a timestamped
+      // back photo, front photo, then the entry.json commit marker (also
+      // timestamped) — and the marker is non-empty.
       final dayDirs =
           delegate.tree.listSync().whereType<Directory>().toList();
       expect(dayDirs, hasLength(1), reason: 'one YYYY-MM-DD folder');
       final dayName = dayDirs.single.path.split(Platform.pathSeparator).last;
       expect(dayName, matches(RegExp(r'^\d{4}-\d{2}-\d{2}$')));
 
-      final back = File('${dayDirs.single.path}/back.jpg');
-      final front = File('${dayDirs.single.path}/front.jpg');
-      final entry = File('${dayDirs.single.path}/entry.json');
-      expect(back.existsSync(), isTrue, reason: 'back.jpg written');
-      expect(front.existsSync(), isTrue, reason: 'front.jpg written');
-      expect(entry.existsSync(), isTrue, reason: 'entry.json commit marker');
+      final files = dayDirs.single.listSync().whereType<File>().toList();
+      final backs =
+          files.where((f) => f.path.endsWith('_back.jpg')).toList();
+      final fronts =
+          files.where((f) => f.path.endsWith('_front.jpg')).toList();
+      final entries =
+          files.where((f) => f.path.endsWith('_entry.json')).toList();
+      expect(backs, hasLength(1), reason: 'one back photo written');
+      expect(fronts, hasLength(1), reason: 'one front photo written');
+      expect(entries, hasLength(1), reason: 'one entry.json commit marker');
       expect(
-        entry.lengthSync(),
+        entries.single.lengthSync(),
         greaterThan(0),
         reason: 'entry.json non-empty',
       );

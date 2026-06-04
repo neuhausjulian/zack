@@ -143,9 +143,7 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
       },
       floatingActionButton: switch (state) {
         // The shutter is offered while idle or mid-capture (mid-capture taps
-        // are harmless — the in-flight sequence simply restarts). Hidden once a
-        // result is shown or while a persist phase is in flight (T03/T04 add the
-        // pick/retry affordances for the recoverable failure states).
+        // are harmless — the in-flight sequence simply restarts).
         CaptureIdle() || CaptureCapturing() => FloatingActionButton.extended(
             onPressed: () => unawaited(
               ref
@@ -154,14 +152,23 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
             ),
             label: Text(l10n.captureSpontan),
           ),
+        // Terminal result/saved states, plus the neutral recoverable failure
+        // states (which also carry an in-body retry), get a "take another"
+        // affordance that resets to idle — without it these states have no path
+        // back and the screen is stuck on the confirmation with no shutter.
         CaptureCaptured() ||
-        CaptureMissed() ||
-        CapturePersisting() ||
         CapturePersisted() ||
+        CaptureMissed() ||
         CaptureNeedsFolderPick() ||
         CaptureFolderUnreachable() ||
         CapturePersistFailed() =>
-          null,
+          FloatingActionButton.extended(
+            onPressed: () =>
+                ref.read(captureControllerProvider.notifier).reset(),
+            label: Text(l10n.captureTakeAnother),
+          ),
+        // The write is in flight: no affordance until it resolves.
+        CapturePersisting() => null,
       },
     );
   }

@@ -75,13 +75,19 @@ void main() {
         expect(file.lengthSync(), greaterThan(0));
       }
 
-      // The routed persist wrote the committed day folder (back/front/entry).
+      // The routed persist wrote the committed day folder with a per-capture
+      // timestamped entry.json commit marker (no fixed entry.json literal).
       final dayDirs = repo.tree.listSync().whereType<Directory>().toList();
       expect(dayDirs, hasLength(1));
+      final markers = dayDirs.single
+          .listSync()
+          .whereType<File>()
+          .where((f) => f.path.endsWith('_entry.json'))
+          .toList();
       expect(
-        File('${dayDirs.single.path}/entry.json').existsSync(),
-        isTrue,
-        reason: 'entry.json commit marker',
+        markers,
+        hasLength(1),
+        reason: 'one per-capture entry.json commit marker',
       );
     });
 
@@ -129,6 +135,38 @@ void main() {
       );
       expect(fake.openedLenses, isEmpty);
       expect(fake.tempDir.listSync(), isEmpty);
+    });
+  });
+
+  group('CaptureController.reset', () {
+    test('returns a terminal missed state to idle so a fresh capture can start',
+        () async {
+      // Drive to a terminal non-idle state (a denied capture is the simplest,
+      // hardware-free way to land off idle) and prove reset() clears it.
+      final fake = FakeCameraPlatform(denyWith: FakeDenial.denied);
+      addTearDown(() => fake.tempDir.deleteSync(recursive: true));
+
+      final container = ProviderContainer(
+        overrides: [cameraPlatformProvider.overrideWithValue(fake)],
+      );
+      addTearDown(container.dispose);
+
+      await container
+          .read(captureControllerProvider.notifier)
+          .captureSequential();
+      expect(
+        container.read(captureControllerProvider),
+        isA<CaptureMissed>(),
+        reason: 'precondition: stuck off idle',
+      );
+
+      container.read(captureControllerProvider.notifier).reset();
+
+      expect(
+        container.read(captureControllerProvider),
+        const CaptureState.idle(),
+        reason: 'reset returns to idle so the shutter is offered again',
+      );
     });
   });
 }

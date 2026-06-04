@@ -62,19 +62,30 @@ void main() {
   });
 
   group('FakeEntryRepository.persist happy path (geo off)', () {
-    test('writes back.jpg, front.jpg, entry.json all non-empty', () async {
+    test('writes timestamp-named back, front, entry.json all non-empty',
+        () async {
       final result = await repo.persist(
         recordWith(backSrc, frontSrc),
         geoEnabled: false,
       );
 
-      final dayDir = Directory('${repo.tree.path}/${result.dayFolder}');
-      final back = File('${dayDir.path}/back.jpg');
-      final front = File('${dayDir.path}/front.jpg');
-      final entry = File('${dayDir.path}/entry.json');
+      // The committed photo names carry the capture timestamp prefix, so a
+      // second same-day capture cannot overwrite this one.
+      final backName = entryFileName(startedAt, CameraLens.back);
+      final frontName = entryFileName(startedAt, CameraLens.front);
+      expect(backName, '2026-06-03_08-30-00_0000_back.jpg');
+      expect(frontName, '2026-06-03_08-30-00_0000_front.jpg');
 
-      expect(back.existsSync(), isTrue, reason: 'back.jpg must exist');
-      expect(front.existsSync(), isTrue, reason: 'front.jpg must exist');
+      final entryName = entryJsonFileName(startedAt);
+      expect(entryName, '2026-06-03_08-30-00_0000_entry.json');
+
+      final dayDir = Directory('${repo.tree.path}/${result.dayFolder}');
+      final back = File('${dayDir.path}/$backName');
+      final front = File('${dayDir.path}/$frontName');
+      final entry = File('${dayDir.path}/$entryName');
+
+      expect(back.existsSync(), isTrue, reason: 'back photo must exist');
+      expect(front.existsSync(), isTrue, reason: 'front photo must exist');
       expect(entry.existsSync(), isTrue, reason: 'entry.json must exist');
 
       expect(back.lengthSync(), greaterThan(0));
@@ -82,9 +93,42 @@ void main() {
       expect(entry.lengthSync(), greaterThan(0));
 
       // PersistedEntry reports the relative paths it committed.
-      expect(result.backFile, '${result.dayFolder}/back.jpg');
-      expect(result.frontFile, '${result.dayFolder}/front.jpg');
-      expect(result.entryFile, '${result.dayFolder}/entry.json');
+      expect(result.backFile, '${result.dayFolder}/$backName');
+      expect(result.frontFile, '${result.dayFolder}/$frontName');
+      expect(result.entryFile, '${result.dayFolder}/$entryName');
+    });
+
+    test('two same-day captures land as distinct files (no overwrite)',
+        () async {
+      // The original collision bug: two Spontan captures on the same day both
+      // wrote back.jpg/front.jpg AND entry.json into the same YYYY-MM-DD folder,
+      // silently overwriting the first capture's photos and metadata. With
+      // per-capture timestamped names all six files coexist.
+      final first = DateTime.utc(2026, 6, 3, 8, 30);
+      final second = DateTime.utc(2026, 6, 3, 8, 30, 5);
+      final r1 = await repo.persist(
+        recordWith(backSrc, frontSrc, when: first),
+        geoEnabled: false,
+      );
+      final r2 = await repo.persist(
+        recordWith(backSrc, frontSrc, when: second),
+        geoEnabled: false,
+      );
+
+      expect(r1.dayFolder, r2.dayFolder, reason: 'same UTC day folder');
+      expect(r1.backFile, isNot(r2.backFile), reason: 'distinct back files');
+      expect(r1.frontFile, isNot(r2.frontFile), reason: 'distinct front files');
+      expect(r1.entryFile, isNot(r2.entryFile),
+          reason: 'distinct entry.json commit markers, no metadata loss');
+
+      final dayDir = Directory('${repo.tree.path}/${r1.dayFolder}');
+      final files = dayDir.listSync().whereType<File>().toList();
+      final jpegs = files.where((f) => f.path.endsWith('.jpg'));
+      final entries = files.where((f) => f.path.endsWith('_entry.json'));
+      expect(jpegs, hasLength(4),
+          reason: 'two captures => four photos coexist, none overwritten');
+      expect(entries, hasLength(2),
+          reason: 'two captures => two entry.json markers, none overwritten');
     });
 
     test('entry.json parses to the frozen schema, back then front', () async {
@@ -93,9 +137,7 @@ void main() {
         geoEnabled: false,
       );
 
-      final entry = File(
-        '${repo.tree.path}/${result.dayFolder}/entry.json',
-      );
+      final entry = File('${repo.tree.path}/${result.entryFile}');
       final decoded = jsonDecode(await entry.readAsString())
           as Map<String, dynamic>;
       final parsed = entryJsonParse(decoded);
@@ -105,11 +147,12 @@ void main() {
       expect(parsed.startedAt, startedAt);
       expect(parsed.frames, hasLength(2));
 
-      // Back first, then front -- ordering is part of the frozen contract.
+      // Back first, then front -- ordering is part of the frozen contract; the
+      // recorded file is the per-capture timestamp name.
       expect(parsed.frames[0].lens, CameraLens.back);
-      expect(parsed.frames[0].file, 'back.jpg');
+      expect(parsed.frames[0].file, entryFileName(startedAt, CameraLens.back));
       expect(parsed.frames[1].lens, CameraLens.front);
-      expect(parsed.frames[1].file, 'front.jpg');
+      expect(parsed.frames[1].file, entryFileName(startedAt, CameraLens.front));
 
       // Additive M004/M005 slots stay reserved-null.
       expect(parsed.punctuality, isNull);
@@ -156,23 +199,27 @@ void main() {
         throwsA(isA<StorageWriteFailed>()),
       );
 
-      // Commit-marker proof: a photo-only folder is NOT a valid entry, so
-      // entry.json must be absent after the interrupted write.
+      // Commit-marker proof: a photo-only folder is NOT a valid entry, so the
+      // entry.json marker must be absent after the interrupted write.
       final dayDir = Directory('${failing.tree.path}/2026-06-03');
+      final backName = entryFileName(startedAt, CameraLens.back);
+      final frontName = entryFileName(startedAt, CameraLens.front);
+      final entryName = entryJsonFileName(startedAt);
       expect(
-        File('${dayDir.path}/entry.json').existsSync(),
+        File('${dayDir.path}/$entryName').existsSync(),
         isFalse,
         reason: 'entry.json is the commit marker; an interrupted write '
             'must not produce one',
       );
-      // back.jpg (written before the front failure) is present but uncommitted.
-      expect(File('${dayDir.path}/back.jpg').existsSync(), isTrue);
-      expect(File('${dayDir.path}/front.jpg').existsSync(), isFalse);
+      // The back photo (written before the front failure) is present but
+      // uncommitted.
+      expect(File('${dayDir.path}/$backName').existsSync(), isTrue);
+      expect(File('${dayDir.path}/$frontName').existsSync(), isFalse);
     });
   });
 
   group('FakeEntryRepository geo-off end-to-end', () {
-    test('written back.jpg has zero GPS tags', () async {
+    test('written back photo has zero GPS tags', () async {
       // A real GPS-bearing source JPEG so the strip proof is non-vacuous.
       final gpsBack = writeGpsBearingJpeg('${repo.tree.path}/raw-back.jpg');
       final gpsFront = writeGpsBearingJpeg('${repo.tree.path}/raw-front.jpg');
@@ -192,7 +239,7 @@ void main() {
       );
 
       final writtenBack = await File(
-        '${repo.tree.path}/${result.dayFolder}/back.jpg',
+        '${repo.tree.path}/${result.backFile}',
       ).readAsBytes();
       expect(await _gpsTagCount(writtenBack), 0,
           reason: 'geo-off persist must strip all GPS tags from the photo');

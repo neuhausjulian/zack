@@ -15,5 +15,6 @@
   "captureFolderPickButton": "Ordner wählen",
   "captureStorageUnreachable": "Verbinde deinen Speicherordner erneut, um weiter zu speichern.",
   "captureStorageWriteFailed": "Speichern fehlgeschlagen. Versuche die Aufnahme erneut.",
-  "captureGeoStripFailed": "Standortdaten konnten nicht entfernt werden, daher wurde das Foto nicht gespeichert."
+  "captureGeoStripFailed": "Standortdaten konnten nicht entfernt werden, daher wurde das Foto nicht gespeichert.",
+  "captureTakeAnother": "Weitere Aufnahme"
 }
