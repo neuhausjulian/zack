@@ -30,6 +30,7 @@ void main() {
     },
     'package:shared_preferences': {
       'lib/features/storage/data/shared_prefs_picked_tree_store.dart',
+      'lib/features/storage/data/shared_prefs_geo_tag_preference_store.dart',
     },
   };
 
