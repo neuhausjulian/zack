@@ -1,0 +1,112 @@
+// Copyright 2026 The Zack Authors.
+// SPDX-License-Identifier: Apache-2.0
+
+import 'package:zack/features/storage/domain/entry_json.dart';
+
+/// How a day folder reads to the diary, derived purely from its entry.json.
+///
+/// None of these are failure or blame states in the UI: a missed prompt is not
+/// the user's fault, an unparseable record is not the user's fault, and an
+/// empty day is simply an empty day. S03's calendar renders each as a neutral,
+/// localizable cell — there is no "bad day" cell.
+///
+/// - [hasPhoto]: the entry.json parsed and carries non-empty frames (a real
+///   back+front capture).
+/// - [noPhoto]: the entry.json parsed with empty frames and `missed != true`
+///   (a day folder with no valid capture — e.g. a folder whose only capture was
+///   interrupted before the commit marker, leaving an empty-frames record).
+/// - [unanswered]: the entry.json parsed with empty frames AND `missed == true`
+///   (a scheduled prompt that rolled over unanswered, written by
+///   `entryJsonMissed`).
+/// - [unknown]: the entry.json could not be parsed (corrupt). The day is still
+///   listed and rendered neutrally rather than aborting the list; the parse
+///   failure is isolated to this one cell.
+enum DayState {
+  /// The entry.json parsed with non-empty frames (a real back+front capture).
+  hasPhoto,
+
+  /// The entry.json parsed with empty frames and `missed != true` — a day
+  /// folder with no valid capture. Neutral, not a failure state.
+  noPhoto,
+
+  /// The entry.json parsed with empty frames AND `missed == true` — a scheduled
+  /// prompt that rolled over unanswered. Neutral, not a blame state.
+  unanswered,
+
+  /// The entry.json could not be parsed (corrupt); the day is still listed and
+  /// rendered neutrally, isolating the parse failure to this one cell.
+  unknown,
+}
+
+/// Classifies parsed entry [data] into its [DayState].
+///
+/// Pure decision function — the single source of truth both the fake and the
+/// real S02 adapter reuse so classification cannot drift between them:
+/// - null (the entry.json was corrupt/unparseable) -> [DayState.unknown];
+/// - non-empty frames -> [DayState.hasPhoto];
+/// - `missed == true` (with empty frames) -> [DayState.unanswered];
+/// - otherwise (empty frames, not missed) -> [DayState.noPhoto].
+DayState classifyDayState(EntryJsonData? data) {
+  if (data == null) {
+    return DayState.unknown;
+  }
+  if (data.frames.isNotEmpty) {
+    return DayState.hasPhoto;
+  }
+  if (data.missed) {
+    return DayState.unanswered;
+  }
+  return DayState.noPhoto;
+}
+
+/// One day folder resolved into the diary's read model.
+///
+/// Plain immutable value (freezed-free, mirroring PersistedEntry) so the
+/// read-side contract stays readable on a fake without codegen. [entry] is null
+/// exactly when [state] is [DayState.unknown] (the entry.json could not be
+/// parsed); otherwise it holds the parsed record the calendar and detail views
+/// render.
+class DayEntry {
+  /// Creates the resolved day for [dayFolder] in [state], carrying the parsed
+  /// [entry] (null when [state] is [DayState.unknown]).
+  const DayEntry(this.dayFolder, this.state, this.entry);
+
+  /// The YYYY-MM-DD day-folder name this entry describes.
+  final String dayFolder;
+
+  /// How this day reads to the diary (has-photo / no-photo / unanswered /
+  /// unknown).
+  final DayState state;
+
+  /// The parsed entry.json, or null when the record was corrupt
+  /// ([DayState.unknown]).
+  final EntryJsonData? entry;
+}
+
+/// The app-level port the diary uses to read and list persisted entries.
+///
+/// Project-owned read seam mirroring EntryRepository's write port
+/// (D009/MEM020): it imports no SAF/plugin package and no `dart:io`, so the
+/// calendar (S03) and detail (S04) views stay plugin-free and are proven on a
+/// FakeEntryReader under the VM before the real adapter exists. The real SAF
+/// adapter lands in S02, implements this interface on top of saf_util/saf_stream,
+/// and translates plugin failures into neutral states at the adapter boundary.
+///
+/// Kept as a type (not top-level functions) so the fake and the real adapter
+/// each provide their own implementation of the list + read contract.
+abstract interface class EntryReader {
+  /// Lists the YYYY-MM-DD day-folder names in ascending chronological order.
+  ///
+  /// Ordering is part of the contract: the diary renders days oldest-to-newest,
+  /// so the adapter sorts folder names (which sort lexically the same as
+  /// chronologically for the YYYY-MM-DD shape) before returning.
+  Future<List<String>> listDays();
+
+  /// Reads and classifies the entry.json in [dayFolder] into a [DayEntry].
+  ///
+  /// A corrupt/unparseable entry.json is isolated to [DayState.unknown]
+  /// (entry: null) rather than throwing, so one bad day does not abort the list
+  /// or crash the calendar — the diary still shows every other day. A genuinely
+  /// unknown folder (never listed) is a programming error and may throw.
+  Future<DayEntry> readEntryForDay(String dayFolder);
+}
