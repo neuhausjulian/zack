@@ -53,6 +53,19 @@ dependencies:
   # F-Droid clean). Imported only by RealCameraPlatform (D009).
   path_provider: ^2.1.5
   riverpod_annotation: ^4.0.2
+  # SAF byte read/write over content:// streams (BSD-3, verified-publisher,
+  # F-Droid clean: bottoms out on androidx.documentfile only -- no gms/play-
+  # services/firebase). Imported only by the real EntryRepository adapter (D016);
+  # pinned exactly (single-maintainer bus-factor, MEM/CONTEXT: watch first bump).
+  saf_stream: 0.11.1
+  # SAF pick/permission/DocumentFile ops (BSD-3, verified-publisher, F-Droid
+  # clean: androidx.documentfile only). Imported only by the real EntryRepository
+  # adapter (D016); pinned exactly (single-maintainer bus-factor, watch bumps).
+  saf_util: 3.1.0
+  # Durable key-value store for the picked SAF tree URI (BSD-3, F-Droid clean
+  # per R009/NFR-6). Imported only by the PickedTreeStore seam (S02) so the
+  # persisted-grant URI survives process death; pinned exactly (MEM bus-factor).
+  shared_preferences: 2.5.3
 
 dev_dependencies:
   # Codegen surfaces (build_runner drives freezed + riverpod_generator).
