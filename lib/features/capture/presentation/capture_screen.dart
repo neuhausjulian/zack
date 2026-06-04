@@ -101,11 +101,31 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
         CaptureMissed(:final reason) => Center(
             child: CaptureMissedMessage(reason: reason),
           ),
+        // S03 persist phases. The union is now exhaustive over these so the
+        // tree compiles; the persisting phase reuses the in-capture overlay.
+        // The dedicated persisted-success and folder-pick / unreachable /
+        // persist-failed treatment (R010) is wired by T03/T04 — these interim
+        // arms reuse the neutral preview layout to keep the screen
+        // analyzer-clean without pre-empting that work.
+        CapturePersisting() => _PreviewLayout(
+            l10n: l10n,
+            backPreview: _backSession?.buildPreview(),
+            capturing: true,
+          ),
+        CapturePersisted() ||
+        CaptureNeedsFolderPick() ||
+        CaptureFolderUnreachable() ||
+        CapturePersistFailed() =>
+          _PreviewLayout(
+            l10n: l10n,
+            backPreview: _backSession?.buildPreview(),
+          ),
       },
       floatingActionButton: switch (state) {
         // The shutter is offered while idle or mid-capture (mid-capture taps
         // are harmless — the in-flight sequence simply restarts). Hidden once a
-        // result is shown.
+        // result is shown or while a persist phase is in flight (T03/T04 add the
+        // pick/retry affordances for the recoverable failure states).
         CaptureIdle() || CaptureCapturing() => FloatingActionButton.extended(
             onPressed: () => unawaited(
               ref
@@ -114,7 +134,14 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
             ),
             label: Text(l10n.captureSpontan),
           ),
-        CaptureCaptured() || CaptureMissed() => null,
+        CaptureCaptured() ||
+        CaptureMissed() ||
+        CapturePersisting() ||
+        CapturePersisted() ||
+        CaptureNeedsFolderPick() ||
+        CaptureFolderUnreachable() ||
+        CapturePersistFailed() =>
+          null,
       },
     );
   }
