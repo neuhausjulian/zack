@@ -1,6 +1,8 @@
 // Copyright 2026 The Zack Authors.
 // SPDX-License-Identifier: Apache-2.0
 
+import 'dart:typed_data';
+
 import 'package:zack/features/storage/domain/entry_json.dart';
 
 /// How a day folder reads to the diary, derived purely from its entry.json.
@@ -127,4 +129,21 @@ abstract interface class EntryReader {
   /// reach/write failures into typed storage errors at the boundary; the port
   /// itself stays plugin-free.
   Future<void> writeNoteForDay(String dayFolder, String note);
+
+  /// Reads the raw photo-frame bytes for [fileName] under [dayFolder].
+  ///
+  /// S04's day-detail view renders both real photo frames, but an entry.json
+  /// frame carries only a relative SAF document-tree child name
+  /// (YYYY-MM-DD_HH-MM-SS_±HHMM_back|front.jpg), not a dart:io path — so the
+  /// capture screen's `Image.file(File(path))` pattern cannot be reused on SAF.
+  /// This reads the frame's bytes through the same plugin-free seam, and the
+  /// real adapter resolves the SAF child and reads its bytes at the boundary.
+  ///
+  /// Returns null when the frame file is missing or unreadable (corrupt,
+  /// revoked grant, partial write), so a missing frame surfaces as a NEUTRAL
+  /// placeholder in the detail view rather than a throw — the read-side mirror
+  /// of [readEntryForDay]'s corrupt-isolation. A genuinely-unknown [dayFolder]
+  /// (one [listDays] never yielded) is a programming error and may throw,
+  /// matching [readEntryForDay].
+  Future<Uint8List?> readFrameBytes(String dayFolder, String fileName);
 }

@@ -1,6 +1,8 @@
 // Copyright 2026 The Zack Authors.
 // SPDX-License-Identifier: Apache-2.0
 
+import 'dart:typed_data';
+
 import 'package:zack/features/capture/domain/capture_record.dart';
 import 'package:zack/features/storage/domain/entry_json.dart';
 import 'package:zack/features/storage/domain/entry_reader.dart';
@@ -26,10 +28,20 @@ const Map<String, dynamic> corruptEntryJson = <String, dynamic>{
 class FakeEntryReader implements EntryReader {
   /// Creates a fake seeded with [days], mapping each day folder to its raw
   /// entry.json map ([corruptEntryJson] marks a corrupt day).
-  FakeEntryReader(Map<String, Map<String, dynamic>> days)
-      : _days = Map<String, Map<String, dynamic>>.from(days);
+  ///
+  /// Optionally seeds [frameBytes] — a (dayFolder -> fileName -> bytes) map
+  /// that backs [readFrameBytes] so S04's detail view can render real frame
+  /// bytes over the VM. A (dayFolder, fileName) pair left unseeded reads null,
+  /// exercising the missing-frame placeholder path. Named so existing
+  /// `FakeEntryReader(days)` call sites (S03 calendar tests) keep compiling.
+  FakeEntryReader(
+    Map<String, Map<String, dynamic>> days, {
+    Map<String, Map<String, Uint8List>>? frameBytes,
+  })  : _days = Map<String, Map<String, dynamic>>.from(days),
+        _frameBytes = frameBytes ?? const <String, Map<String, Uint8List>>{};
 
   final Map<String, Map<String, dynamic>> _days;
+  final Map<String, Map<String, Uint8List>> _frameBytes;
 
   @override
   Future<List<String>> listDays() async {
@@ -70,6 +82,71 @@ class FakeEntryReader implements EntryReader {
     // follow-up readEntryForDay / entryJsonNote observes the written note while
     // the rest of the record is untouched. Mirrors the real adapter's seam.
     _days[dayFolder] = entryJsonWithNote(raw, note);
+  }
+
+  @override
+  Future<Uint8List?> readFrameBytes(String dayFolder, String fileName) async {
+    // Returns the seeded bytes, or null when the (dayFolder, fileName) pair was
+    // never seeded — the VM-level mirror of the real adapter's missing/unread-
+    // able frame returning null, so S04 can prove the placeholder path without
+    // hardware. Does not throw on an unknown day folder: a missing frame is a
+    // neutral placeholder regardless of whether the folder is seeded.
+    return _frameBytes[dayFolder]?[fileName];
+  }
+}
+
+/// An [EntryReader] test double that can be forced to throw on its write and
+/// byte-read paths, wrapping an inner [FakeEntryReader].
+///
+/// [FakeEntryReader] always succeeds, but S04's detail view must prove its
+/// NEUTRAL save-failed banner (a forced [writeNoteForDay] failure) and its
+/// placeholder-on-error path distinctly from the placeholder-on-missing path.
+/// This double delegates the read/list contract to [inner] and throws a
+/// [StateError] from [writeNoteForDay] when [throwOnWrite] is set and from
+/// [readFrameBytes] when [throwOnReadBytes] is set, so a widget test can drive
+/// each failure boundary deterministically.
+class ThrowingEntryReader implements EntryReader {
+  /// Wraps [inner], throwing from [writeNoteForDay] when [throwOnWrite] and
+  /// from [readFrameBytes] when [throwOnReadBytes].
+  ThrowingEntryReader(
+    this.inner, {
+    this.throwOnWrite = false,
+    this.throwOnReadBytes = false,
+  });
+
+  /// The delegate that backs listDays/readEntryForDay and the non-throwing legs
+  /// of writeNoteForDay/readFrameBytes.
+  final FakeEntryReader inner;
+
+  /// When true, [writeNoteForDay] throws instead of delegating — forces S04's
+  /// neutral save-failed state.
+  final bool throwOnWrite;
+
+  /// When true, [readFrameBytes] throws instead of delegating — exercises the
+  /// detail view's placeholder-on-read-failure path.
+  final bool throwOnReadBytes;
+
+  @override
+  Future<List<String>> listDays() => inner.listDays();
+
+  @override
+  Future<DayEntry> readEntryForDay(String dayFolder) =>
+      inner.readEntryForDay(dayFolder);
+
+  @override
+  Future<void> writeNoteForDay(String dayFolder, String note) async {
+    if (throwOnWrite) {
+      throw StateError('forced write failure for $dayFolder');
+    }
+    return inner.writeNoteForDay(dayFolder, note);
+  }
+
+  @override
+  Future<Uint8List?> readFrameBytes(String dayFolder, String fileName) async {
+    if (throwOnReadBytes) {
+      throw StateError('forced frame-read failure for $dayFolder/$fileName');
+    }
+    return inner.readFrameBytes(dayFolder, fileName);
   }
 }
 

@@ -229,6 +229,39 @@ class RealEntryReader implements EntryReader {
     }
   }
 
+  @override
+  Future<Uint8List?> readFrameBytes(String dayFolder, String fileName) async {
+    // Resolve the stored tree; its absence is the "no folder picked" state,
+    // signalled with the same typed error the siblings use.
+    final treeUri = await _store.readTreeUri();
+    if (treeUri == null) {
+      throw const StorageNoFolderPicked('no SAF tree URI persisted');
+    }
+
+    // Resolve the frame file directly as a [dayFolder, fileName] descendant of
+    // the tree. A null child means the frame file is absent (never written,
+    // partial capture, or a moved/deleted day): return null so the detail view
+    // shows a neutral placeholder rather than throwing — a missing frame is not
+    // a failure state. This intentionally does NOT throw on an unknown day
+    // folder: child() collapses both a missing folder and a missing file to
+    // null, and the read-side contract is that any missing/unreadable frame is
+    // a placeholder, never a crash.
+    final child = await _safUtil.child(treeUri, <String>[dayFolder, fileName]);
+    if (child == null) {
+      return null;
+    }
+
+    // Read the frame's bytes. Any plugin failure (corrupt file, revoked grant,
+    // I/O error) is isolated to null here — the real-adapter mirror of
+    // _tryReadEntry — so the detail view renders a placeholder and the failure
+    // boundary stays inside this adapter, never reaching the plugin-free UI.
+    try {
+      return await _safStream.readFileBytes(child.uri);
+    } on Object {
+      return null;
+    }
+  }
+
   /// Selects the most-recent commit marker for the day dir at [dayDirUri] using
   /// the same D028 rule as [readEntryForDay] — real-capture-wins, else the
   /// most-recent parseable record — and returns its on-disk child name
