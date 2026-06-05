@@ -306,11 +306,19 @@ void main() {
       final l10n = AppLocalizations.of(context);
 
       await tester.enterText(find.byType(TextField), 'a quiet day');
-      await tester.tap(find.text(l10n.dayDetailSaveNoteLabel));
-      await tester.pumpAndSettle();
+      await tester.tap(find.byType(ElevatedButton));
+      // Pump the write + the cross-fade, but stop before the 2s revert timer so
+      // the confirmation glyph is still showing.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
 
-      // The neutral saved confirmation appears.
-      expect(find.text(l10n.dayDetailNoteSavedLabel), findsOneWidget);
+      // The neutral saved confirmation appears as the check-in-circle glyph
+      // (labelled for a11y), not as a separate text line.
+      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(l10n.dayDetailNoteSavedLabel),
+        findsOneWidget,
+      );
 
       // The seam observed the write: re-reading the day carries the note.
       final entry = await reader.readEntryForDay(folder);
@@ -334,27 +342,29 @@ void main() {
       final context = tester.element(find.byType(DayDetailScreen));
       final l10n = AppLocalizations.of(context);
 
-      // Before saving: the button shows the normal save label, no check glyph.
-      expect(find.text(l10n.dayDetailSaveNoteLabel), findsOneWidget);
-      expect(find.byIcon(Icons.check), findsNothing);
+      // Before saving: no confirmation glyph is showing.
+      expect(find.byIcon(Icons.check_circle), findsNothing);
 
       await tester.enterText(find.byType(TextField), 'a quiet day');
-      await tester.tap(find.text(l10n.dayDetailSaveNoteLabel));
+      await tester.tap(find.byType(ElevatedButton));
       // Pump the write + the cross-fade (but NOT the 2s revert timer).
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
-      // The button transformed into the check + "saved" confirmation, and the
-      // normal save label is gone while the confirmation is showing.
-      expect(find.byIcon(Icons.check), findsOneWidget);
-      expect(find.text(l10n.dayDetailNoteSavedLabel), findsOneWidget);
-      expect(find.text(l10n.dayDetailSaveNoteLabel), findsNothing);
+      // The button's label transformed into the check-in-circle confirmation
+      // glyph (labelled for a11y) while it holds.
+      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(l10n.dayDetailNoteSavedLabel),
+        findsOneWidget,
+      );
 
-      // After the 2s confirmation window the button reverts to the save label.
+      // After the 2s confirmation window the button reverts to the save label
+      // (the confirmation glyph is gone).
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.check), findsNothing);
-      expect(find.text(l10n.dayDetailSaveNoteLabel), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle), findsNothing);
+      expect(find.text(l10n.dayDetailSaveNoteLabel), findsWidgets);
     });
 
     testWidgets('the saved confirmation holds for its full 2s window',
@@ -377,20 +387,20 @@ void main() {
       final l10n = AppLocalizations.of(context);
 
       await tester.enterText(find.byType(TextField), 'first');
-      await tester.tap(find.text(l10n.dayDetailSaveNoteLabel));
+      await tester.tap(find.byType(ElevatedButton));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle), findsOneWidget);
 
       // Still holding 1.5s in (inside the 2s window).
       await tester.pump(const Duration(milliseconds: 1500));
-      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle), findsOneWidget);
 
       // Past 2s total it reverts cleanly to the normal save affordance.
       await tester.pump(const Duration(milliseconds: 600));
       await tester.pumpAndSettle();
-      expect(find.byIcon(Icons.check), findsNothing);
-      expect(find.text(l10n.dayDetailSaveNoteLabel), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle), findsNothing);
+      expect(find.text(l10n.dayDetailSaveNoteLabel), findsWidgets);
     });
 
     testWidgets('a forced write failure shows the neutral save-failed banner',
@@ -411,7 +421,7 @@ void main() {
       final l10n = AppLocalizations.of(context);
 
       await tester.enterText(find.byType(TextField), 'will not save');
-      await tester.tap(find.text(l10n.dayDetailSaveNoteLabel));
+      await tester.tap(find.byType(ElevatedButton));
       await tester.pumpAndSettle();
 
       // Neutral save-failed banner, never alarm red.

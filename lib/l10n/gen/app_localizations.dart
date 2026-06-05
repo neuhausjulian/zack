@@ -272,6 +272,24 @@ abstract class AppLocalizations {
   /// **'Get started'**
   String get onboardingFinishButton;
 
+  /// Heading for the settings block on the onboarding summary step that gathers the geo-tag preference and the storage folder (moved out of the capture screen in M005, since there is no dedicated settings section yet).
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get onboardingSettingsHeading;
+
+  /// Neutral confirmation shown on the onboarding settings block once a storage folder has been picked. Factual, never alarm-styled.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage folder selected'**
+  String get onboardingFolderSelectedLabel;
+
+  /// Neutral status shown on the onboarding settings block when no storage folder has been picked yet; picking is optional here because a capture still falls back to the in-capture folder prompt. Never alarm-styled or blaming.
+  ///
+  /// In en, this message translates to:
+  /// **'No storage folder selected yet'**
+  String get onboardingFolderNotSelectedLabel;
+
   /// AppBar/screen title for the / month-grid calendar home surface (S03). Diverges EN ('Diary') vs DE ('Tagebuch') intentionally — this is the boot-proof key whose DE!=EN difference the S03 boot-from-/ test asserts to prove locale resolution (R004/MEM017).
   ///
   /// In en, this message translates to:
@@ -307,6 +325,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Capture now'**
   String get calendarOpenCaptureLabel;
+
+  /// Tooltip for the camera button in the calendar app bar that opens the capture screen for a spontaneous photo. Fuller than calendarOpenCaptureLabel, since the camera button now replaces the in-screen shutter as the primary entry point to capture (DE: 'Spontan ein Foto machen').
+  ///
+  /// In en, this message translates to:
+  /// **'Take a spontaneous photo'**
+  String get calendarCaptureTooltip;
+
+  /// Accessibility/tooltip label for the X close button in the top corner of the capture screen that returns to the calendar home surface.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get captureCloseLabel;
+
+  /// Accessibility label for the circular shutter button at the bottom of the capture screen that runs the dual-camera capture. Replaces the former extended 'Spontan' shutter as a centered round camera-icon button.
+  ///
+  /// In en, this message translates to:
+  /// **'Take photo'**
+  String get captureShutterLabel;
 
   /// Accessibility/tooltip label for the X close button on the day-detail screen (S04) that returns to the calendar home surface. Reused as the close affordance inside the fullscreen photo view.
   ///

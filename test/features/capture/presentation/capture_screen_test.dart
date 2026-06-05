@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:zack/core/theme/app_theme.dart';
 import 'package:zack/features/capture/domain/capture_state.dart';
 import 'package:zack/features/capture/presentation/capture_controller.dart';
@@ -68,7 +69,7 @@ Future<void> pumpCaptureScreen(
 
 void main() {
   group('CaptureScreen', () {
-    testWidgets('idle shows Spontan shutter + dual preview slots (en)',
+    testWidgets('idle shows the round shutter + single live preview (en)',
         (tester) async {
       final fake = FakeCameraPlatform();
       addTearDown(() => fake.tempDir.deleteSync(recursive: true));
@@ -78,24 +79,29 @@ void main() {
       final context = tester.element(find.byType(CaptureScreen));
       final l10n = AppLocalizations.of(context);
 
-      // The Spontan shutter resolves the ARB string.
-      expect(find.text(l10n.captureSpontan), findsOneWidget);
+      // The shutter is now a round camera-icon FAB, not the old "Spontan" text
+      // button.
+      expect(find.byIcon(Icons.photo_camera), findsOneWidget);
+      expect(find.text(l10n.captureSpontan), findsNothing);
 
-      // The back preview slot resolved the fake's keyed placeholder widget.
+      // The single live preview slot resolved the fake's keyed placeholder.
       expect(
         find.byKey(const ValueKey('fake-camera-preview')),
         findsWidgets,
       );
 
-      // Both preview Semantics labels are present.
+      // One (back) preview Semantics label; the front split slot is gone.
       expect(
         find.bySemanticsLabel(l10n.capturePreviewBackLabel),
         findsOneWidget,
       );
       expect(
         find.bySemanticsLabel(l10n.capturePreviewFrontLabel),
-        findsOneWidget,
+        findsNothing,
       );
+
+      // A leading close (X) returns to the calendar home.
+      expect(find.byIcon(Icons.close), findsOneWidget);
     });
 
     testWidgets(
@@ -122,11 +128,11 @@ void main() {
       final element = tester.element(find.byType(CaptureScreen));
       final container = ProviderScope.containerOf(element);
 
-      // Tap the Spontan shutter. onPressed is fire-and-forget and the persist
-      // phase paints an indefinite spinner, so settle by pumping real-time
-      // frames (bounded) until the controller leaves the in-flight phases — a
-      // pumpAndSettle() here would deadlock against the spinner.
-      await tester.tap(find.text(AppLocalizations.of(element).captureSpontan));
+      // Tap the round camera shutter. onPressed is fire-and-forget and the
+      // persist phase paints an indefinite spinner, so settle by pumping
+      // real-time frames (bounded) until the controller leaves the in-flight
+      // phases — a pumpAndSettle() here would deadlock against the spinner.
+      await tester.tap(find.byIcon(Icons.photo_camera));
       for (var i = 0; i < 50; i++) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 5)),
@@ -177,7 +183,7 @@ void main() {
       final container = ProviderScope.containerOf(element);
 
       // Drive a capture all the way to the durable saved-confirmation terminal.
-      await tester.tap(find.text(l10n.captureSpontan));
+      await tester.tap(find.byIcon(Icons.photo_camera));
       for (var i = 0; i < 50; i++) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 5)),
@@ -195,17 +201,17 @@ void main() {
         isA<CapturePersisted>(),
         reason: 'precondition: on the saved confirmation',
       );
-      // Settle the extended-FAB label cross-fade so the old "Capture now" label
-      // is fully gone before asserting (the spinner is gone once persisted, so
-      // this settles cleanly).
+      // Settle the FAB cross-fade so the old shutter is fully gone before
+      // asserting (the spinner is gone once persisted, so this settles
+      // cleanly).
       await tester.pumpAndSettle();
 
-      // The "take another" affordance is present and the shutter is NOT (the
-      // bug was a stuck confirm screen with no way forward).
+      // The "take another" affordance is present and the round shutter is NOT
+      // (the bug was a stuck confirm screen with no way forward).
       expect(find.text(l10n.captureTakeAnother), findsOneWidget);
-      expect(find.text(l10n.captureSpontan), findsNothing);
+      expect(find.byIcon(Icons.photo_camera), findsNothing);
 
-      // Tapping it returns the screen to idle: the Spontan shutter is back.
+      // Tapping it returns the screen to idle: the round shutter is back.
       await tester.tap(find.text(l10n.captureTakeAnother));
       await tester.pumpAndSettle();
 
@@ -213,8 +219,58 @@ void main() {
         container.read(captureControllerProvider),
         isA<CaptureIdle>(),
       );
-      expect(find.text(l10n.captureSpontan), findsOneWidget);
+      expect(find.byIcon(Icons.photo_camera), findsOneWidget);
       expect(find.text(l10n.captureTakeAnother), findsNothing);
+    });
+
+    testWidgets('the leading close (X) navigates back to the calendar home (/)',
+        (tester) async {
+      final fake = FakeCameraPlatform();
+      addTearDown(() => fake.tempDir.deleteSync(recursive: true));
+
+      // A two-route GoRouter starting on /capture: tapping the X must land on
+      // the home route. The home route renders a keyed sentinel so the test can
+      // assert arrival without depending on the real CalendarScreen's seams.
+      final router = GoRouter(
+        initialLocation: '/capture',
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) =>
+                const Scaffold(body: Text('home', key: ValueKey('home'))),
+          ),
+          GoRoute(
+            path: '/capture',
+            builder: (_, _) => const CaptureScreen(),
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [cameraPlatformProvider.overrideWithValue(fake)],
+          child: MaterialApp.router(
+            locale: const Locale('en'),
+            theme: AppTheme.light,
+            darkTheme: AppTheme.dark,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      // On the capture screen with its close affordance.
+      expect(find.byType(CaptureScreen), findsOneWidget);
+      expect(find.byIcon(Icons.close), findsOneWidget);
+
+      await tester.tap(find.byIcon(Icons.close));
+      await tester.pumpAndSettle();
+
+      // Landed on the home route; the capture screen is gone.
+      expect(find.byKey(const ValueKey('home')), findsOneWidget);
+      expect(find.byType(CaptureScreen), findsNothing);
     });
   });
 }

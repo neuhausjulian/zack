@@ -566,14 +566,16 @@ class _NoPhotoPanel extends StatelessWidget {
 /// [TextField] seeded from the day's note with a save affordance that doubles
 /// as the success surface.
 ///
-/// On a successful write the save button itself transforms — for ~2s it shows a
-/// check glyph and the `dayDetailNoteSavedLabel` text (and is disabled) before
-/// reverting to the normal `dayDetailSaveNoteLabel`, so the confirmation lives
-/// in the button rather than as a separate status line. A failed write keeps
-/// the neutral `dayDetailNoteSaveFailedLabel` banner in the [ZackColors.missed]
-/// tone below the button — never alarm red (R010). The transform is wrapped in
-/// an [AnimatedSwitcher] so the saved/normal swap cross-fades rather than
-/// jumping.
+/// On a successful write the save button's *label* transforms — for ~2s it
+/// shows a check-in-circle glyph (and is disabled) before reverting to the
+/// normal `dayDetailSaveNoteLabel`, so the confirmation lives in the button
+/// rather than as a separate status line. The button keeps a fixed footprint
+/// across the swap (the confirmation is a single glyph, not wider text), so the
+/// transform never resizes the button or shifts the surrounding layout. A
+/// failed write keeps the neutral `dayDetailNoteSaveFailedLabel` banner in the
+/// [ZackColors.missed] tone below the button — never alarm red (R010). The
+/// glyph/label swap is wrapped in an [AnimatedSwitcher] so it cross-fades rather
+/// than jumping.
 class _NoteEditor extends StatelessWidget {
   const _NoteEditor({
     required this.controller,
@@ -613,24 +615,36 @@ class _NoteEditor extends StatelessWidget {
           alignment: Alignment.centerRight,
           child: ElevatedButton(
             onPressed: onPressed,
-            // Cross-fade between the normal label and the saved-check state so
-            // the in-button confirmation transition is smooth, not a jump.
-            child: AnimatedSwitcher(
-              duration: const Duration(milliseconds: 200),
-              child: saved
-                  ? Row(
-                      key: const ValueKey('saved'),
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(Icons.check, size: 18),
-                        const SizedBox(width: AppPrimitives.space2),
-                        Text(l10n.dayDetailNoteSavedLabel),
-                      ],
-                    )
-                  : Text(
-                      l10n.dayDetailSaveNoteLabel,
-                      key: const ValueKey('save'),
-                    ),
+            // The button's footprint is pinned to the normal save label so the
+            // saved-confirmation swap never resizes it (the user's flicker
+            // report). A [Stack] always lays out an invisible copy of the save
+            // label as the size-defining floor; on top, an [AnimatedSwitcher]
+            // cross-fades between the visible save label and a single
+            // check-in-circle confirmation glyph — same width either way, so
+            // the surrounding layout never shifts.
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                // Invisible size floor: reserves the save label's width so the
+                // narrower check glyph cannot shrink the button.
+                Opacity(
+                  opacity: 0,
+                  child: Text(l10n.dayDetailSaveNoteLabel),
+                ),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 200),
+                  child: saved
+                      ? Semantics(
+                          key: const ValueKey('saved'),
+                          label: l10n.dayDetailNoteSavedLabel,
+                          child: const Icon(Icons.check_circle, size: 20),
+                        )
+                      : Text(
+                          l10n.dayDetailSaveNoteLabel,
+                          key: const ValueKey('save'),
+                        ),
+                ),
+              ],
             ),
           ),
         ),

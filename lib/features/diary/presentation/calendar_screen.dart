@@ -98,7 +98,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
         actions: [
           IconButton(
             icon: const Icon(Icons.photo_camera_outlined),
-            tooltip: l10n.calendarOpenCaptureLabel,
+            tooltip: l10n.calendarCaptureTooltip,
             onPressed: () => context.go('/capture'),
           ),
         ],

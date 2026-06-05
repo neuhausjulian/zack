@@ -200,7 +200,7 @@ Map<String, dynamic> entryJsonWithNote(
 /// Inverse reader of the additive M005 note slot: returns null until a note is
 /// written, otherwise the stored free-text string.
 String? entryJsonNote(EntryJsonData data) {
-  return data.note == null ? null : data.note as String;
+  return data.note as String?;
 }
 
 /// One deserialized frame from a parsed entry.json.

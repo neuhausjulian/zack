@@ -12,25 +12,37 @@ import 'package:zack/features/onboarding/data/onboarding_store_provider.dart';
 import 'package:zack/features/onboarding/presentation/onboarding_controller.dart';
 import 'package:zack/features/onboarding/presentation/onboarding_screen.dart';
 import 'package:zack/features/scheduling/data/schedule_config_store_provider.dart';
+import 'package:zack/features/storage/data/geo_tag_preference_store_provider.dart';
+import 'package:zack/features/storage/data/picked_tree_store_provider.dart';
+import 'package:zack/features/storage/data/saf_folder_picker_provider.dart';
 import 'package:zack/l10n/gen/app_localizations.dart';
 
 import '../../capture/data/fake_camera_platform.dart';
 import '../../notifications/data/fake_notification_scheduler.dart';
 import '../../scheduling/data/fake_schedule_config_store.dart';
+import '../../storage/data/fake_geo_tag_preference_store.dart';
+import '../../storage/data/fake_picked_tree_store.dart';
+import '../../storage/data/fake_saf_folder_picker.dart';
 import '../data/fake_onboarding_store.dart';
 
-/// Bundles the four fakes a pumped [OnboardingScreen] runs over, so each test
-/// can assert against the same instances it injected.
+/// Bundles the fakes a pumped [OnboardingScreen] runs over, so each test can
+/// assert against the same instances it injected.
 class OnboardingFakes {
   OnboardingFakes({
     required this.camera,
     required this.scheduler,
     required this.onboardingStore,
+    required this.geoStore,
+    required this.pickedTreeStore,
+    required this.folderPicker,
   });
 
   final FakeCameraPlatform camera;
   final FakeNotificationScheduler scheduler;
   final FakeOnboardingStore onboardingStore;
+  final FakeGeoTagPreferenceStore geoStore;
+  final FakePickedTreeStore pickedTreeStore;
+  final FakeSafFolderPicker folderPicker;
 }
 
 /// Pumps [OnboardingScreen] over the four project-owned seams as in-memory
@@ -41,11 +53,17 @@ class OnboardingFakes {
 Future<OnboardingFakes> pumpOnboardingScreen(
   WidgetTester tester, {
   required Locale locale,
+  FakeGeoTagPreferenceStore? geoStore,
+  FakePickedTreeStore? pickedTreeStore,
+  FakeSafFolderPicker? folderPicker,
 }) async {
   final camera = FakeCameraPlatform();
   final scheduler = FakeNotificationScheduler();
   final configStore = FakeScheduleConfigStore();
   final onboardingStore = FakeOnboardingStore();
+  final geo = geoStore ?? FakeGeoTagPreferenceStore();
+  final picked = pickedTreeStore ?? FakePickedTreeStore();
+  final picker = folderPicker ?? FakeSafFolderPicker();
 
   addTearDown(() => camera.tempDir.deleteSync(recursive: true));
   addTearDown(scheduler.dispose);
@@ -57,6 +75,9 @@ Future<OnboardingFakes> pumpOnboardingScreen(
         notificationSchedulerProvider.overrideWithValue(scheduler),
         scheduleConfigStoreProvider.overrideWithValue(configStore),
         onboardingStoreProvider.overrideWithValue(onboardingStore),
+        geoTagPreferenceStoreProvider.overrideWithValue(geo),
+        pickedTreeStoreProvider.overrideWithValue(picked),
+        safFolderPickerProvider.overrideWithValue(picker),
       ],
       child: MaterialApp(
         locale: locale,
@@ -74,6 +95,9 @@ Future<OnboardingFakes> pumpOnboardingScreen(
     camera: camera,
     scheduler: scheduler,
     onboardingStore: onboardingStore,
+    geoStore: geo,
+    pickedTreeStore: picked,
+    folderPicker: picker,
   );
 }
 
@@ -186,6 +210,82 @@ void main() {
 
       expect(fakes.onboardingStore.markCount, 1);
       expect(fakes.onboardingStore.completed, isTrue);
+    });
+
+    /// Walks the flow to the window-summary step where the M005 settings block
+    /// (geo toggle + folder pick) lives: camera -> notification -> testCapture.
+    Future<void> walkToSummary(
+      WidgetTester tester,
+      AppLocalizations l10n,
+    ) async {
+      await tester.tap(find.text(l10n.onboardingCameraButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.onboardingNotificationButton));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.onboardingCaptureButton));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets(
+        'the settings block flips the geo preference through the store (en)',
+        (tester) async {
+      // Seed geo OFF (the off-by-default contract); flipping the switch on the
+      // settings step must write true through the geo store.
+      final geoStore = FakeGeoTagPreferenceStore();
+      final fakes = await pumpOnboardingScreen(
+        tester,
+        locale: const Locale('en'),
+        geoStore: geoStore,
+      );
+      final l10n = _l10n(tester);
+
+      await walkToSummary(tester, l10n);
+
+      // The settings block is up with its geo toggle (off by default).
+      expect(find.text(l10n.onboardingSettingsHeading), findsOneWidget);
+      final toggle = find.byType(SwitchListTile);
+      expect(toggle, findsOneWidget);
+      expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+
+      // Flipping it writes true through the store and reflects on immediately.
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
+      expect(fakes.geoStore.writes, contains(true));
+      expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+    });
+
+    testWidgets(
+        'the settings block picks a folder and persists it through the store',
+        (tester) async {
+      // The picker grants a tree URI; tapping "choose folder" must persist it
+      // through the picked-tree store and flip the status to selected.
+      final picker = FakeSafFolderPicker()..pickResult = 'content://tree/picked';
+      final pickedStore = FakePickedTreeStore();
+      final fakes = await pumpOnboardingScreen(
+        tester,
+        locale: const Locale('en'),
+        pickedTreeStore: pickedStore,
+        folderPicker: picker,
+      );
+      final l10n = _l10n(tester);
+
+      await walkToSummary(tester, l10n);
+
+      // No folder yet: the neutral not-selected status shows.
+      expect(
+        find.text(l10n.onboardingFolderNotSelectedLabel),
+        findsOneWidget,
+      );
+
+      // Tap the folder picker button; the granted URI is written and the status
+      // flips to selected.
+      await tester.tap(find.text(l10n.captureFolderPickButton));
+      await tester.pumpAndSettle();
+
+      expect(fakes.folderPicker.pickCount, 1);
+      expect(fakes.pickedTreeStore.uri, 'content://tree/picked');
+      expect(find.text(l10n.onboardingFolderSelectedLabel), findsOneWidget);
+      expect(find.text(l10n.onboardingFolderNotSelectedLabel), findsNothing);
     });
 
     testWidgets('a denied camera permission surfaces the neutral message but '

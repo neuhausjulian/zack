@@ -109,6 +109,16 @@ class AppLocalizationsDe extends AppLocalizations {
   String get onboardingFinishButton => 'Los geht\'s';
 
   @override
+  String get onboardingSettingsHeading => 'Einstellungen';
+
+  @override
+  String get onboardingFolderSelectedLabel => 'Speicherordner ausgewählt';
+
+  @override
+  String get onboardingFolderNotSelectedLabel =>
+      'Noch kein Speicherordner ausgewählt';
+
+  @override
   String get calendarScreenTitle => 'Tagebuch';
 
   @override
@@ -125,6 +135,15 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get calendarOpenCaptureLabel => 'Spontan';
+
+  @override
+  String get calendarCaptureTooltip => 'Spontan ein Foto machen';
+
+  @override
+  String get captureCloseLabel => 'Schliessen';
+
+  @override
+  String get captureShutterLabel => 'Foto aufnehmen';
 
   @override
   String get dayDetailCloseLabel => 'Schliessen';

@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:zack/core/theme/app_theme.dart';
 import 'package:zack/features/capture/data/camera_platform.dart';
 import 'package:zack/features/capture/domain/camera_lens.dart';
@@ -14,26 +15,35 @@ import 'package:zack/features/capture/domain/capture_state.dart';
 import 'package:zack/features/capture/domain/storage_failure_kind.dart';
 import 'package:zack/features/capture/presentation/capture_controller.dart';
 import 'package:zack/features/capture/presentation/capture_missed_message.dart';
-import 'package:zack/features/storage/data/geo_tag_preference_store_provider.dart';
 import 'package:zack/features/storage/data/picked_tree_store_provider.dart';
 import 'package:zack/features/storage/data/saf_folder_picker_provider.dart';
 import 'package:zack/l10n/gen/app_localizations.dart';
 
-/// The user-facing `/capture` screen: dual front|back preview, a localized
-/// "Spontan" shutter that runs S01's `captureSequential()`, and a side-by-side
+/// The user-facing `/capture` screen: a single full-bleed live camera preview,
+/// a centered circular shutter that runs S01's `captureSequential()`, and an
 /// unfiltered result view (FR-4/FR-11/FR-23, R002/R011/R013).
 ///
 /// It `switch`es over the [CaptureState] union watched from
 /// [captureControllerProvider] with no default arm, so the analyzer enforces
-/// exhaustiveness (MEM024). The live back preview is rendered through the
-/// opaque [CameraSession.buildPreview] seam (D009/MEM020/D011), so
-/// `package:camera` never reaches this widget — under the fake platform the
-/// seam resolves to a deterministic placeholder for VM widget tests.
+/// exhaustiveness (MEM024). The live preview is rendered through the opaque
+/// [CameraSession.buildPreview] seam (D009/MEM020/D011), so `package:camera`
+/// never reaches this widget — under the fake platform the seam resolves to a
+/// deterministic placeholder for VM widget tests.
 ///
 /// Per D011 (single-active-controller) only the back camera owns a live
-/// preview session; the front slot is a static iconographic decoration. The
-/// screen — not the controller — owns the preview session, opening it in
-/// `initState` and releasing it in `dispose`.
+/// preview session, which now fills the whole preview region (the former
+/// side-by-side back|front split is gone — a single live viewfinder per the
+/// M005 UAT). The dual-frame capture itself is unchanged: `captureSequential()`
+/// still records back THEN front into the two-frame [CaptureRecord]; only the
+/// live preview is single-camera. The screen — not the controller — owns the
+/// preview session, opening it in `initState` and releasing it in `dispose`.
+///
+/// The geo-tag preference and the proactive storage-folder pick used to live
+/// here; both moved to onboarding (the project's settings surface). The screen
+/// keeps only the *reactive* no-folder fallback
+/// ([CaptureState.needsFolderPick]) so a capture fired before any folder was
+/// picked still recovers without data loss, and a leading close (X) returns to
+/// the calendar home.
 class CaptureScreen extends ConsumerStatefulWidget {
   /// Creates the capture screen.
   const CaptureScreen({super.key});
@@ -87,9 +97,25 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
     final state = ref.watch(captureControllerProvider);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.captureScreenTitle)),
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.close),
+          tooltip: l10n.captureCloseLabel,
+          // A leading X returns to the calendar home. Pop when poppable (the
+          // screen was pushed), else go home — works whether capture was pushed
+          // from the calendar or reached directly.
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go('/');
+            }
+          },
+        ),
+        title: Text(l10n.captureScreenTitle),
+      ),
       body: switch (state) {
-        CaptureIdle() => _IdleLayout(
+        CaptureIdle() => _PreviewLayout(
             l10n: l10n,
             backPreview: _backSession?.buildPreview(),
           ),
@@ -141,16 +167,20 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
             pendingRecord: pendingRecord,
           ),
       },
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
       floatingActionButton: switch (state) {
         // The shutter is offered while idle or mid-capture (mid-capture taps
-        // are harmless — the in-flight sequence simply restarts).
-        CaptureIdle() || CaptureCapturing() => FloatingActionButton.extended(
+        // are harmless — the in-flight sequence simply restarts). A centered
+        // round camera-icon button, the single capture affordance now that the
+        // calendar's camera button is the entry point (M005 UAT).
+        CaptureIdle() || CaptureCapturing() => FloatingActionButton.large(
+            tooltip: l10n.captureShutterLabel,
             onPressed: () => unawaited(
               ref
                   .read(captureControllerProvider.notifier)
                   .captureSequential(),
             ),
-            label: Text(l10n.captureSpontan),
+            child: const Icon(Icons.photo_camera),
           ),
         // Terminal result/saved states, plus the neutral recoverable failure
         // states (which also carry an in-body retry), get a "take another"
@@ -169,62 +199,6 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
           ),
         // The write is in flight: no affordance until it resolves.
         CapturePersisting() => null,
-      },
-    );
-  }
-}
-
-/// The idle screen: the dual preview row above the off-by-default geo toggle.
-///
-/// The toggle lives only on the idle layout (it is meaningless mid-capture or
-/// mid-persist) and defaults visually to OFF until the stored preference
-/// resolves, matching the store's off-by-default contract (R009/FR-36/FR-37).
-class _IdleLayout extends StatelessWidget {
-  const _IdleLayout({required this.l10n, required this.backPreview});
-
-  final AppLocalizations l10n;
-  final Widget? backPreview;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Expanded(
-          child: _PreviewLayout(l10n: l10n, backPreview: backPreview),
-        ),
-        _GeoToggle(l10n: l10n),
-      ],
-    );
-  }
-}
-
-/// The off-by-default "save location in photos" toggle (R009/FR-36/FR-37).
-///
-/// Reads the current preference through [geoTagPreferenceStoreProvider] as a
-/// one-shot future and renders a [SwitchListTile]. The switch shows OFF until
-/// the stored value resolves (and OFF whenever the read errors or is still
-/// pending), so a fresh install never visually implies geo is on. Flipping it
-/// writes the new value back through the store; the controller re-reads the
-/// store on the next persist, so no local mutable state is needed here.
-class _GeoToggle extends ConsumerWidget {
-  const _GeoToggle({required this.l10n});
-
-  final AppLocalizations l10n;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final store = ref.watch(geoTagPreferenceStoreProvider);
-    return FutureBuilder<bool>(
-      future: store.readGeoEnabled(),
-      builder: (context, snapshot) {
-        final enabled = snapshot.data ?? false;
-        return SwitchListTile(
-          title: Text(l10n.captureGeoToggleLabel),
-          value: enabled,
-          onChanged: (value) => unawaited(
-            store.writeGeoEnabled(enabled: value),
-          ),
-        );
       },
     );
   }
@@ -346,12 +320,15 @@ class _SavedConfirmation extends StatelessWidget {
   }
 }
 
-/// The idle/capturing dual front|back preview: a [Row] of two equal slots.
+/// The idle/capturing single live viewfinder: one full-bleed back-camera
+/// preview filling the body.
 ///
-/// The back slot renders the live [backPreview] widget when available (else a
-/// placeholder); the front slot is always a static iconographic decoration
-/// (D011). Each slot carries its a11y [Semantics] label. When [capturing] is
-/// true a small progress indicator overlays the row.
+/// Renders the live [backPreview] widget when the session has opened (else a
+/// neutral placeholder), behind its a11y [Semantics] label. The former
+/// side-by-side back|front split is gone — a single live camera per the M005
+/// UAT — but the capture pipeline is unchanged: `captureSequential()` still
+/// records both lenses. When [capturing] is true a progress indicator overlays
+/// the viewfinder.
 class _PreviewLayout extends StatelessWidget {
   const _PreviewLayout({
     required this.l10n,
@@ -365,40 +342,25 @@ class _PreviewLayout extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final row = Row(
-      children: [
-        Expanded(
-          child: Semantics(
-            label: l10n.capturePreviewBackLabel,
-            child: backPreview ?? const _PreviewPlaceholder(),
-          ),
-        ),
-        Expanded(
-          child: Semantics(
-            label: l10n.capturePreviewFrontLabel,
-            // Front is decoration only (single-active-controller, D011).
-            child: const _PreviewPlaceholder(),
-          ),
-        ),
-      ],
+    final preview = Positioned.fill(
+      child: Semantics(
+        label: l10n.capturePreviewBackLabel,
+        child: backPreview ?? const _PreviewPlaceholder(),
+      ),
     );
 
-    if (!capturing) {
-      return row;
-    }
     return Stack(
       alignment: Alignment.center,
       children: [
-        Positioned.fill(child: row),
-        const CircularProgressIndicator(),
+        preview,
+        if (capturing) const CircularProgressIndicator(),
       ],
     );
   }
 }
 
-/// A static, hardware-free preview slot stand-in: a centered camera icon on a
-/// neutral surface. Used for the front slot always, and the back slot until its
-/// live session opens.
+/// A static, hardware-free viewfinder stand-in: a centered camera icon on a
+/// neutral surface. Used until the live session opens.
 class _PreviewPlaceholder extends StatelessWidget {
   const _PreviewPlaceholder();
 

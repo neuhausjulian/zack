@@ -102,9 +102,10 @@ void main() {
 
       final l10n = AppLocalizations.of(context);
       expect(l10n.captureScreenTitle, 'Capture');
-      expect(l10n.captureSpontan, 'Capture now');
-      // The Spontan shutter string is rendered on the reachable screen.
-      expect(find.text(l10n.captureSpontan), findsOneWidget);
+      // The localized screen title is rendered on the reachable screen, and the
+      // round camera shutter (icon, not text) is present.
+      expect(find.text(l10n.captureScreenTitle), findsOneWidget);
+      expect(find.byIcon(Icons.photo_camera), findsOneWidget);
     });
 
     testWidgets('reaches /capture with localized strings (de)',
@@ -118,8 +119,8 @@ void main() {
 
       final l10n = AppLocalizations.of(context);
       expect(l10n.captureScreenTitle, 'Aufnahme');
-      expect(l10n.captureSpontan, 'Spontan');
-      expect(find.text(l10n.captureSpontan), findsOneWidget);
+      expect(find.text(l10n.captureScreenTitle), findsOneWidget);
+      expect(find.byIcon(Icons.photo_camera), findsOneWidget);
     });
 
     testWidgets('a localized /capture string genuinely diverges en vs de',
@@ -131,13 +132,13 @@ void main() {
         tester,
         const Locale('en'),
       );
-      final en = AppLocalizations.of(enContext).captureSpontan;
+      final en = AppLocalizations.of(enContext).captureScreenTitle;
 
       final deContext = await bootAndNavigateToCapture(
         tester,
         const Locale('de'),
       );
-      final de = AppLocalizations.of(deContext).captureSpontan;
+      final de = AppLocalizations.of(deContext).captureScreenTitle;
 
       expect(en, isNot(equals(de)));
     });

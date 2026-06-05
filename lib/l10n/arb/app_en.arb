@@ -126,6 +126,18 @@
   "@onboardingFinishButton": {
     "description": "Label for the finish button that completes onboarding and navigates to the capture screen."
   },
+  "onboardingSettingsHeading": "Settings",
+  "@onboardingSettingsHeading": {
+    "description": "Heading for the settings block on the onboarding summary step that gathers the geo-tag preference and the storage folder (moved out of the capture screen in M005, since there is no dedicated settings section yet)."
+  },
+  "onboardingFolderSelectedLabel": "Storage folder selected",
+  "@onboardingFolderSelectedLabel": {
+    "description": "Neutral confirmation shown on the onboarding settings block once a storage folder has been picked. Factual, never alarm-styled."
+  },
+  "onboardingFolderNotSelectedLabel": "No storage folder selected yet",
+  "@onboardingFolderNotSelectedLabel": {
+    "description": "Neutral status shown on the onboarding settings block when no storage folder has been picked yet; picking is optional here because a capture still falls back to the in-capture folder prompt. Never alarm-styled or blaming."
+  },
   "calendarScreenTitle": "Diary",
   "@calendarScreenTitle": {
     "description": "AppBar/screen title for the / month-grid calendar home surface (S03). Diverges EN ('Diary') vs DE ('Tagebuch') intentionally — this is the boot-proof key whose DE!=EN difference the S03 boot-from-/ test asserts to prove locale resolution (R004/MEM017)."
@@ -149,6 +161,18 @@
   "calendarOpenCaptureLabel": "Capture now",
   "@calendarOpenCaptureLabel": {
     "description": "Label for the capture affordance on the calendar app bar that keeps /capture reachable from the home surface (S03 boot reachability). Mirrors the captureSpontan wording but kept as a distinct key so the calendar affordance can diverge from the shutter button independently."
+  },
+  "calendarCaptureTooltip": "Take a spontaneous photo",
+  "@calendarCaptureTooltip": {
+    "description": "Tooltip for the camera button in the calendar app bar that opens the capture screen for a spontaneous photo. Fuller than calendarOpenCaptureLabel, since the camera button now replaces the in-screen shutter as the primary entry point to capture (DE: 'Spontan ein Foto machen')."
+  },
+  "captureCloseLabel": "Close",
+  "@captureCloseLabel": {
+    "description": "Accessibility/tooltip label for the X close button in the top corner of the capture screen that returns to the calendar home surface."
+  },
+  "captureShutterLabel": "Take photo",
+  "@captureShutterLabel": {
+    "description": "Accessibility label for the circular shutter button at the bottom of the capture screen that runs the dual-camera capture. Replaces the former extended 'Spontan' shutter as a centered round camera-icon button."
   },
   "dayDetailCloseLabel": "Close",
   "@dayDetailCloseLabel": {

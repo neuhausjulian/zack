@@ -357,8 +357,9 @@ void main() {
     });
 
     testWidgets(
-        '(d) geo default off: the geoEnabled handed to the repo is false; '
-        'toggling the Switch writes true', (tester) async {
+        '(d) geo default off: the geoEnabled handed to the repo is false '
+        '(the toggle itself now lives in onboarding, not the capture screen)',
+        (tester) async {
       final camera = FakeCameraPlatform();
       addTearDown(() => camera.tempDir.deleteSync(recursive: true));
       final delegate = FakeEntryRepository();
@@ -375,22 +376,11 @@ void main() {
         picker: FakeSafFolderPicker(),
         treeStore: FakePickedTreeStore(uri: 'content://already/picked'),
       );
-      final element = tester.element(find.byType(CaptureScreen));
-      final l10n = AppLocalizations.of(element);
 
-      // The idle toggle shows OFF by default until the stored preference
-      // (false) resolves, and flipping it writes true through the store.
-      final switchFinder = find.byType(Switch);
-      expect(switchFinder, findsOneWidget);
-      expect(tester.widget<Switch>(switchFinder).value, isFalse,
-          reason: 'off by default');
-      await tester.tap(find.text(l10n.captureGeoToggleLabel));
-      await tester.pump();
-      expect(geoStore.writes, contains(true), reason: 'toggle wrote true');
-
-      // Reset to off so the persist below proves the off-by-default flag wiring
-      // independent of the toggle above.
-      geoStore.enabled = false;
+      // The geo toggle moved to onboarding (M005): the capture screen no longer
+      // renders a Switch. The off-by-default geo wiring is still proven here by
+      // the flag the controller hands the repo on persist.
+      expect(find.byType(Switch), findsNothing);
 
       // Persist a real JPEG record: the flag the controller handed the repo is
       // false, because the store defaults off (R009/FR-36/FR-37), and the
