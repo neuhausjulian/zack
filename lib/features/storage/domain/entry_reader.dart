@@ -70,8 +70,16 @@ DayState classifyDayState(EntryJsonData? data) {
 /// render.
 class DayEntry {
   /// Creates the resolved day for [dayFolder] in [state], carrying the parsed
-  /// [entry] (null when [state] is [DayState.unknown]).
-  const DayEntry(this.dayFolder, this.state, this.entry);
+  /// [entry] (null when [state] is [DayState.unknown]) and the on-disk
+  /// [entryFile] commit-marker name this record was read from (empty when the
+  /// record has no addressable marker -- an unknown day with no parseable
+  /// marker, or a fake seeded without a marker name).
+  const DayEntry(
+    this.dayFolder,
+    this.state,
+    this.entry, {
+    this.entryFile = '',
+  });
 
   /// The YYYY-MM-DD day-folder name this entry describes.
   final String dayFolder;
@@ -83,6 +91,13 @@ class DayEntry {
   /// The parsed entry.json, or null when the record was corrupt
   /// ([DayState.unknown]).
   final EntryJsonData? entry;
+
+  /// The on-disk `..._entry.json` commit-marker filename this record was read
+  /// from. Used to address a SPECIFIC capture-pair's note write
+  /// ([EntryReader.writeNoteForCapture]) or delete ([EntryReader.deleteEntry])
+  /// when a day holds several pairs (M005 UAT round 3). Empty when the record
+  /// has no addressable marker (an unknown day, or a fake seeded without one).
+  final String entryFile;
 }
 
 /// The app-level port the diary uses to read and list persisted entries.
@@ -111,6 +126,54 @@ abstract interface class EntryReader {
   /// or crash the calendar — the diary still shows every other day. A genuinely
   /// unknown folder (never listed) is a programming error and may throw.
   Future<DayEntry> readEntryForDay(String dayFolder);
+
+  /// Reads EVERY parseable capture-pair in [dayFolder], newest-first.
+  ///
+  /// Where [readEntryForDay] collapses a day to one representative record
+  /// (D028, for the calendar's single state/thumbnail per cell), the detail
+  /// view (M005 UAT round 3) shows ALL of a day's pairs as a scrollable list.
+  /// This returns one [DayEntry] per `..._entry.json` commit marker, sorted by
+  /// marker name descending (newest capture first), each carrying its own
+  /// [DayEntry.entryFile] so the detail view can address that specific pair's
+  /// note write / delete.
+  ///
+  /// A corrupt/unparseable marker is SKIPPED rather than surfaced as an unknown
+  /// entry -- a corrupt marker has no addressable frames or note slot, so it is
+  /// simply absent from the list, isolating the parse failure without aborting
+  /// the others. A day with no parseable marker returns an empty list. A
+  /// genuinely unknown folder (never listed) is a programming error and may
+  /// throw, matching [readEntryForDay].
+  Future<List<DayEntry>> readEntriesForDay(String dayFolder);
+
+  /// Writes [note] onto the SPECIFIC capture-pair identified by [entryFile]
+  /// under [dayFolder] (M005 UAT round 3: one note per pair).
+  ///
+  /// Additive read-modify-write of that marker's note slot: reads the named
+  /// `..._entry.json`, fills only its `note` slot via `entryJsonWithNote`, and
+  /// re-persists over the SAME child name (overwrite). schemaVersion stays 1
+  /// and every other field is untouched, so a subsequent read of that pair
+  /// observes the note while the rest round-trips unchanged. A missing/unlisted
+  /// folder or a missing named marker is a programming error and may throw; the
+  /// real adapter translates plugin reach/write failures into typed storage
+  /// errors at the boundary.
+  Future<void> writeNoteForCapture(
+    String dayFolder,
+    String entryFile,
+    String note,
+  );
+
+  /// Deletes the capture-pair identified by [entryFile] under [dayFolder] from
+  /// disk: the `..._entry.json` commit marker AND both of its frame photos
+  /// (M005 UAT round 3: the capture-flow delete / retake path).
+  ///
+  /// Ordering is not load-bearing here (this is a destructive delete, not a
+  /// commit), but the real adapter best-effort-deletes every file the marker
+  /// references plus the marker itself, so no orphan photos linger after
+  /// a delete or retake. A missing marker or already-deleted file is tolerated
+  /// (idempotent); a genuinely unknown folder may throw, matching the siblings.
+  /// The real adapter translates plugin failures into typed storage errors at
+  /// the boundary; the port stays plugin-free.
+  Future<void> deleteEntry(String dayFolder, String entryFile);
 
   /// Writes [note] into the day's entry.json note slot (D027).
   ///

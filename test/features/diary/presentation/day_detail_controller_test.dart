@@ -59,9 +59,18 @@ void main() {
     return container;
   }
 
-  /// Resolves the [dayDetailProvider] family for [dayFolder] over [reader].
-  Future<DayDetailView> resolve(EntryReader reader, String dayFolder) =>
-      containerWith(reader).read(dayDetailProvider(dayFolder).future);
+  /// Resolves the [dayDetailProvider] family for [dayFolder] over [reader] and
+  /// returns the SINGLE pair it produced (asserting exactly one), for the
+  /// single-pair cases.
+  Future<DayDetailView> resolveSingle(
+    EntryReader reader,
+    String dayFolder,
+  ) async {
+    final views =
+        await containerWith(reader).read(dayDetailProvider(dayFolder).future);
+    expect(views, hasLength(1));
+    return views.single;
+  }
 
   group('dayDetail', () {
     test('has-photo day resolves both lens bytes and the note', () async {
@@ -82,12 +91,14 @@ void main() {
         },
       );
 
-      final view = await resolve(fake, dayFolder);
+      final view = await resolveSingle(fake, dayFolder);
 
       expect(view.entry.state, DayState.hasPhoto);
       expect(view.backBytes, equals(backBytes));
       expect(view.frontBytes, equals(frontBytes));
       expect(view.note, 'morning light');
+      // The pair carries its own marker name for per-pair note addressing.
+      expect(view.entryFile, isNotEmpty);
     });
 
     test('no-photo day resolves with null bytes and the neutral state',
@@ -98,7 +109,7 @@ void main() {
         },
       );
 
-      final view = await resolve(fake, dayFolder);
+      final view = await resolveSingle(fake, dayFolder);
 
       // No flip-card: both lens slots null, only the neutral panel + note
       // editor render. A no-photo day has no note written yet.
@@ -122,13 +133,104 @@ void main() {
         },
       );
 
-      final view = await resolve(fake, dayFolder);
+      final view = await resolveSingle(fake, dayFolder);
 
       expect(view.entry.state, DayState.hasPhoto);
       expect(view.backBytes, equals(backBytes));
       // The unseeded front frame surfaces as null bytes (placeholder), not a
       // throw — the day still resolves.
       expect(view.frontBytes, isNull);
+    });
+
+    test(
+        'a multi-pair day resolves ALL pairs newest-first, each with its own '
+        'bytes, note, and marker', () async {
+      // Two captures on one day: 09:00 and 16:00, each a real pair. Each gets
+      // its own frame bytes and its own note; dayDetail returns both pairs.
+      final early = CaptureRecord(
+        captureId: 'cap-09',
+        startedAt: DateTime.utc(2026, 6, 4, 9),
+        frames: <CapturedFrame>[
+          CapturedFrame(
+            lens: CameraLens.back,
+            filePath: '/tmp/e-back.jpg',
+            capturedAt: DateTime.utc(2026, 6, 4, 9),
+          ),
+          CapturedFrame(
+            lens: CameraLens.front,
+            filePath: '/tmp/e-front.jpg',
+            capturedAt: DateTime.utc(2026, 6, 4, 9),
+          ),
+        ],
+      );
+      final late = CaptureRecord(
+        captureId: 'cap-16',
+        startedAt: DateTime.utc(2026, 6, 4, 16),
+        frames: <CapturedFrame>[
+          CapturedFrame(
+            lens: CameraLens.back,
+            filePath: '/tmp/l-back.jpg',
+            capturedAt: DateTime.utc(2026, 6, 4, 16),
+          ),
+          CapturedFrame(
+            lens: CameraLens.front,
+            filePath: '/tmp/l-front.jpg',
+            capturedAt: DateTime.utc(2026, 6, 4, 16),
+          ),
+        ],
+      );
+      final earlyName = entryJsonFileName(early.startedAt);
+      final lateName = entryJsonFileName(late.startedAt);
+      final earlyBack = entryFileName(early.startedAt, CameraLens.back);
+      final lateBack = entryFileName(late.startedAt, CameraLens.back);
+      final earlyBackBytes = Uint8List.fromList(<int>[1, 1]);
+      final lateBackBytes = Uint8List.fromList(<int>[2, 2]);
+
+      final fake = FakeEntryReader(
+        const <String, Map<String, dynamic>>{},
+        pairs: <String, List<FakePair>>{
+          dayFolder: <FakePair>[
+            FakePair(
+              earlyName,
+              entryJsonWithNote(fakeHasPhotoDay(early), 'early note'),
+            ),
+            FakePair(lateName, fakeHasPhotoDay(late)),
+          ],
+        },
+        frameBytes: <String, Map<String, Uint8List>>{
+          dayFolder: <String, Uint8List>{
+            earlyBack: earlyBackBytes,
+            lateBack: lateBackBytes,
+          },
+        },
+      );
+
+      final views =
+          await containerWith(fake).read(dayDetailProvider(dayFolder).future);
+
+      expect(views, hasLength(2));
+      // Newest-first: 16:00 then 09:00.
+      expect(views[0].entry.entry!.captureId, 'cap-16');
+      expect(views[0].entryFile, lateName);
+      expect(views[0].backBytes, equals(lateBackBytes));
+      expect(views[0].note, isNull);
+      expect(views[1].entry.entry!.captureId, 'cap-09');
+      expect(views[1].entryFile, earlyName);
+      expect(views[1].backBytes, equals(earlyBackBytes));
+      expect(views[1].note, 'early note');
+    });
+
+    test('a day with no parseable pair resolves to an empty list', () async {
+      // A corrupt-only day: readEntriesForDay skips the corrupt marker, so the
+      // detail provider yields no pairs (the screen shows a single neutral
+      // panel with no note editor).
+      final fake = FakeEntryReader(<String, Map<String, dynamic>>{
+        dayFolder: corruptEntryJson,
+      });
+
+      final views =
+          await containerWith(fake).read(dayDetailProvider(dayFolder).future);
+      expect(views, isEmpty);
     });
   });
 }

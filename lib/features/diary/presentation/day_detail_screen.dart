@@ -16,27 +16,22 @@ import 'package:zack/features/storage/domain/entry_reader.dart';
 import 'package:zack/l10n/gen/app_localizations.dart';
 
 /// The day-detail screen (`/day/:dayFolder`): a routed view of one calendar
-/// day, reached by tapping a populated cell on the calendar (S04).
+/// day, reached by tapping a populated cell on the calendar (S04, M005).
 ///
-/// Watches [dayDetailProvider] for [dayFolder] and renders one of two bodies:
-///   * a has-photo day shows the picture-in-picture flip-card — the large frame
-///     fills the body with the other lens's frame as a small tappable inset.
-///     Tapping the large frame toggles the inset; tapping the inset swaps which
-///     lens is large. A lens whose bytes are null renders a neutral
-///     missing-frame placeholder ([_FramePlaceholder]) rather than an image.
-///   * any non-has-photo day (no-photo / unanswered / unknown) shows a neutral
-///     `dayDetailNoPhotoLabel` panel — never a failure surface (R010).
+/// A day may hold SEVERAL capture-pairs (M005 UAT round 3): the body is a
+/// VERTICALLY-scrollable list of pair cards, newest-first, resolved from
+/// [dayDetailProvider]. Each card carries its own picture-in-picture flip-card
+/// over that pair's two frames, a fullscreen affordance, and a per-pair note
+/// editor that writes back through [EntryReader.writeNoteForCapture] addressed
+/// by that pair's marker name. A no-photo / unanswered pair renders the neutral
+/// `dayDetailNoPhotoLabel` panel (never a failure surface, R010) and still
+/// accepts a note. A day with no parseable pair at all shows a single neutral
+/// panel with no note editor (nothing to attach a note to).
 ///
-/// Both bodies carry the note editor: a [TextField] seeded from the day's note
-/// that writes back through [EntryReader.writeNoteForDay] via the same seam the
-/// calendar reads from. A forced write failure surfaces a neutral save-failed
-/// banner in the [ZackColors.missed] tone (never alarm red, mirroring the
-/// capture screen's neutral storage messages, R010).
-///
-/// Horizontal swipe advances/retreats to the adjacent populated day: on a drag
-/// the screen computes the neighbour from the seam's [EntryReader.listDays]
-/// ordering and `go()`s to its `/day/<folder>` route (route-driven, not a
-/// PageView) — the roadmap only requires "swipe advances day" be provable.
+/// Horizontal swipe still steps to the adjacent listed DAY: a horizontal fling
+/// computes the neighbour from [EntryReader.listDays] ordering and `go()`s to
+/// its `/day/<folder>` route. The pair list owns the vertical axis; days own the
+/// horizontal axis.
 ///
 /// Plugin-free: it reads/writes only through [entryReaderProvider], so the
 /// seam-discipline guard keeps holding for `lib/features/diary/presentation/`.
@@ -51,106 +46,7 @@ class DayDetailScreen extends ConsumerStatefulWidget {
   ConsumerState<DayDetailScreen> createState() => _DayDetailScreenState();
 }
 
-/// The local save lifecycle of the note editor, surfaced as inspectable widget
-/// state: a neutral [saved] confirmation or a neutral [failed] banner, never an
-/// alarm surface.
-enum _SaveState {
-  /// No save in flight and none has completed since the last edit.
-  idle,
-
-  /// A [EntryReader.writeNoteForDay] is in flight.
-  saving,
-
-  /// The last save succeeded (neutral confirmation shown).
-  saved,
-
-  /// The last save threw (neutral save-failed banner shown, R010).
-  failed,
-}
-
 class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
-  /// Which lens is currently shown large in the flip-card. Defaults to back —
-  /// the first frame of a capture (S01 ordering) — so a fresh open leads with
-  /// the rear-camera frame.
-  CameraLens _largeLens = CameraLens.back;
-
-  /// Whether the picture-in-picture inset is visible. Tapping the large frame
-  /// toggles this so the user can momentarily clear the inset to see the large
-  /// frame unobstructed.
-  bool _insetVisible = true;
-
-  /// Seeds the note editor from the resolved day's note. Created lazily once
-  /// the detail view first resolves so the field shows the stored note.
-  final TextEditingController _noteController = TextEditingController();
-
-  /// Guards [_noteController] seeding so a re-resolve (e.g. after invalidate)
-  /// does not clobber in-progress edits.
-  bool _noteSeeded = false;
-
-  _SaveState _saveState = _SaveState.idle;
-
-  /// Reverts the button from its 2-second [_SaveState.saved] confirmation back
-  /// to idle. Held so a rapid re-save can cancel and restart the window
-  /// (debounce) rather than letting an older timer flip the button back early.
-  Timer? _savedRevertTimer;
-
-  /// How long the save button stays in its "Saved" check state after a
-  /// successful write before reverting to the normal save affordance.
-  static const Duration _savedConfirmationDuration = Duration(seconds: 2);
-
-  @override
-  void dispose() {
-    _savedRevertTimer?.cancel();
-    _noteController.dispose();
-    super.dispose();
-  }
-
-  /// Seeds the note field exactly once from the first resolved [view].
-  void _seedNote(DayDetailView view) {
-    if (_noteSeeded) {
-      return;
-    }
-    _noteSeeded = true;
-    _noteController.text = view.note ?? '';
-  }
-
-  /// Saves the current note text back through the write seam, driving
-  /// [_saveState] through saving -> saved/failed. On success the detail
-  /// provider is invalidated so a re-read observes the written note.
-  Future<void> _saveNote() async {
-    // Cancel any in-flight "Saved" revert so a fresh save restarts the 2s
-    // confirmation window cleanly (debounce) rather than reverting mid-way.
-    _savedRevertTimer?.cancel();
-    setState(() => _saveState = _SaveState.saving);
-    try {
-      await ref
-          .read(entryReaderProvider)
-          .writeNoteForDay(widget.dayFolder, _noteController.text);
-      if (!mounted) {
-        return;
-      }
-      setState(() => _saveState = _SaveState.saved);
-      // Hold the in-button check confirmation for 2s, then revert to the normal
-      // save affordance. Re-cancelled above on a rapid re-save (debounce).
-      _savedRevertTimer = Timer(_savedConfirmationDuration, () {
-        if (!mounted) {
-          return;
-        }
-        setState(() => _saveState = _SaveState.idle);
-      });
-      // Re-read so the persisted note is the new seed if the screen reloads.
-      ref.invalidate(dayDetailProvider(widget.dayFolder));
-    } on Object {
-      // Any write failure surfaces the neutral save-failed banner rather than
-      // propagating — the read-side mirror of the capture screen's neutral
-      // storage messages (R010, never alarm red).
-      if (!mounted) {
-        return;
-      }
-      setState(() => _saveState = _SaveState.failed);
-    }
-  }
-
   /// Navigates to the day adjacent to the current day in the seam's
   /// chronological [EntryReader.listDays] ordering: [forward] true steps to the
   /// next (later) day, false to the previous (earlier) day. A no-op at the ends
@@ -181,35 +77,10 @@ class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
     }
   }
 
-  /// Opens the day's frames in an immersive fullscreen view (has-photo only).
-  /// The fullscreen overlay carries its own close (X) in the top-right and
-  /// reuses the same flip-card gestures, seeded from the screen's current
-  /// large-lens / inset state so it opens on whatever the user was viewing.
-  Future<void> _openFullscreen(DayDetailView view) async {
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        fullscreenDialog: true,
-        builder: (_) => _FullscreenPhotoView(
-          initialLargeLens: _largeLens,
-          backBytes: view.backBytes,
-          frontBytes: view.frontBytes,
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final detail = ref.watch(dayDetailProvider(widget.dayFolder));
-
-    // The resolved view (null on loading/error); drives both the body and
-    // whether the fullscreen action is offered (has-photo only).
-    final view = detail.value;
-    if (view != null) {
-      _seedNote(view);
-    }
-    final hasPhoto = view != null && view.entry.state == DayState.hasPhoto;
 
     return Scaffold(
       appBar: AppBar(
@@ -219,78 +90,59 @@ class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
           onPressed: () => _back(context),
         ),
         title: Text(_dateHeader(widget.dayFolder)),
-        actions: [
-          // Fullscreen is only meaningful for a day that has frames to show.
-          if (hasPhoto)
-            IconButton(
-              icon: const Icon(Icons.fullscreen),
-              tooltip: l10n.dayDetailFullscreenLabel,
-              onPressed: () => unawaited(_openFullscreen(view)),
-            ),
-        ],
       ),
-      body: detail.when(
-        // Neutral centered progress while the day resolves — no alarm surface.
-        loading: () => const Center(child: CircularProgressIndicator()),
-        // An unexpected read error still renders neutrally, not as an alarm:
-        // fall through to the no-photo panel so the note editor stays usable.
-        error: (_, _) => _body(context, l10n, view: null),
-        data: (data) => _body(context, l10n, view: data),
+      body: GestureDetector(
+        // Route-driven day stepping: a horizontal fling navigates to the
+        // adjacent listed day (drag right -> previous, drag left -> next). The
+        // pair list scrolls vertically, so the horizontal axis stays free for
+        // day navigation.
+        onHorizontalDragEnd: (details) {
+          final v = details.primaryVelocity ?? 0;
+          if (v > 0) {
+            unawaited(_navigateAdjacent(forward: false));
+          } else if (v < 0) {
+            unawaited(_navigateAdjacent(forward: true));
+          }
+        },
+        child: detail.when(
+          // Neutral centered progress while the day resolves -- no alarm.
+          loading: () => const Center(child: CircularProgressIndicator()),
+          // An unexpected read error still renders neutrally: a single empty
+          // no-photo panel, never an alarm surface.
+          error: (_, _) => _EmptyDayPanel(label: l10n.dayDetailNoPhotoLabel),
+          data: (views) => _body(context, l10n, widget.dayFolder, views),
+        ),
       ),
     );
   }
 
-  /// The scrollable detail body: the photo region (flip-card or neutral
-  /// no-photo panel) above the always-present note editor. [view] is null only
-  /// on the unexpected error path, which renders as the neutral no-photo panel.
+  /// The scrollable body: one [_PairCard] per resolved pair, newest-first. An
+  /// empty list (no parseable pair) renders a single neutral panel.
   Widget _body(
     BuildContext context,
-    AppLocalizations l10n, {
-    required DayDetailView? view,
-  }) {
-    final hasPhoto =
-        view != null && view.entry.state == DayState.hasPhoto;
-
-    final photoRegion = hasPhoto
-        ? _FlipCard(
-            largeLens: _largeLens,
-            insetVisible: _insetVisible,
-            backBytes: view.backBytes,
-            frontBytes: view.frontBytes,
-            onTapLarge: () =>
-                setState(() => _insetVisible = !_insetVisible),
-            onTapInset: () => setState(
-              () => _largeLens = _largeLens == CameraLens.back
-                  ? CameraLens.front
-                  : CameraLens.back,
-            ),
-          )
-        : _NoPhotoPanel(label: l10n.dayDetailNoPhotoLabel);
-
-    return GestureDetector(
-      // Route-driven day stepping: a horizontal fling navigates to the adjacent
-      // listed day (drag right -> previous, drag left -> next). Sufficient to
-      // prove "swipe advances day" without a PageView.
-      onHorizontalDragEnd: (details) {
-        final v = details.primaryVelocity ?? 0;
-        if (v > 0) {
-          unawaited(_navigateAdjacent(forward: false));
-        } else if (v < 0) {
-          unawaited(_navigateAdjacent(forward: true));
-        }
-      },
-      child: ListView(
-        padding: const EdgeInsets.all(AppPrimitives.space4),
-        children: [
-          SizedBox(height: 360, child: photoRegion),
+    AppLocalizations l10n,
+    String dayFolder,
+    List<DayDetailView> views,
+  ) {
+    if (views.isEmpty) {
+      return _EmptyDayPanel(label: l10n.dayDetailNoPhotoLabel);
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.all(AppPrimitives.space4),
+      itemCount: views.length,
+      separatorBuilder: (_, _) =>
           const SizedBox(height: AppPrimitives.space5),
-          _NoteEditor(
-            controller: _noteController,
-            saveState: _saveState,
-            onSave: () => unawaited(_saveNote()),
-          ),
-        ],
-      ),
+      itemBuilder: (context, index) {
+        final view = views[index];
+        // Key each card by its marker so per-card state (large lens, note
+        // controller, save lifecycle) stays bound to that pair across rebuilds
+        // and a re-resolve does not reshuffle one card's state onto another.
+        return _PairCard(
+          key: ValueKey('pair-${view.entryFile}-$index'),
+          dayFolder: dayFolder,
+          view: view,
+        );
+      },
     );
   }
 
@@ -300,16 +152,218 @@ class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
   String _dateHeader(String dayFolder) => dayFolder;
 }
 
-/// The immersive fullscreen photo view pushed from the day-detail app bar's
-/// fullscreen button (has-photo days only).
+/// The local save lifecycle of a pair's note editor, surfaced as inspectable
+/// widget state: a neutral [saved] confirmation or a neutral [failed] banner,
+/// never an alarm surface.
+enum _SaveState {
+  /// No save in flight and none has completed since the last edit.
+  idle,
+
+  /// A note write is in flight.
+  saving,
+
+  /// The last save succeeded (neutral confirmation shown).
+  saved,
+
+  /// The last save threw (neutral save-failed banner shown, R010).
+  failed,
+}
+
+/// One capture-pair card: the pair's PiP flip-card (or neutral no-photo panel)
+/// above its own note editor, with a fullscreen affordance for has-photo pairs.
+///
+/// Owns its own flip-card state (large lens / inset visibility) and note editor
+/// lifecycle so each pair on a multi-pair day toggles, swaps, and saves
+/// independently. The note write targets THIS pair's marker
+/// ([DayDetailView.entryFile]) via [EntryReader.writeNoteForCapture].
+class _PairCard extends ConsumerStatefulWidget {
+  const _PairCard({required this.dayFolder, required this.view, super.key});
+
+  final String dayFolder;
+  final DayDetailView view;
+
+  @override
+  ConsumerState<_PairCard> createState() => _PairCardState();
+}
+
+class _PairCardState extends ConsumerState<_PairCard> {
+  /// Which lens is currently shown large in this pair's flip-card. Defaults to
+  /// back — the first frame of a capture — so a fresh open leads with the rear
+  /// frame.
+  CameraLens _largeLens = CameraLens.back;
+
+  /// Whether this pair's picture-in-picture inset is visible.
+  bool _insetVisible = true;
+
+  final TextEditingController _noteController = TextEditingController();
+  bool _noteSeeded = false;
+  _SaveState _saveState = _SaveState.idle;
+
+  /// Reverts the button from its 2-second saved confirmation back to idle.
+  Timer? _savedRevertTimer;
+
+  static const Duration _savedConfirmationDuration = Duration(seconds: 2);
+
+  @override
+  void initState() {
+    super.initState();
+    _seedNote();
+  }
+
+  @override
+  void didUpdateWidget(_PairCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Re-seed only when this card is rebound to a DIFFERENT pair (the marker
+    // changed); a same-pair rebuild keeps the user's in-progress edits.
+    if (oldWidget.view.entryFile != widget.view.entryFile) {
+      _noteSeeded = false;
+      _seedNote();
+    }
+  }
+
+  @override
+  void dispose() {
+    _savedRevertTimer?.cancel();
+    _noteController.dispose();
+    super.dispose();
+  }
+
+  void _seedNote() {
+    if (_noteSeeded) {
+      return;
+    }
+    _noteSeeded = true;
+    _noteController.text = widget.view.note ?? '';
+  }
+
+  /// Saves this pair's note back through the per-pair write seam, driving
+  /// [_saveState] through saving -> saved/failed. On success the day's detail
+  /// provider is invalidated so a re-read observes the written note.
+  Future<void> _saveNote() async {
+    _savedRevertTimer?.cancel();
+    setState(() => _saveState = _SaveState.saving);
+    try {
+      await ref.read(entryReaderProvider).writeNoteForCapture(
+            widget.dayFolder,
+            widget.view.entryFile,
+            _noteController.text,
+          );
+      if (!mounted) {
+        return;
+      }
+      setState(() => _saveState = _SaveState.saved);
+      _savedRevertTimer = Timer(_savedConfirmationDuration, () {
+        if (!mounted) {
+          return;
+        }
+        setState(() => _saveState = _SaveState.idle);
+      });
+      ref.invalidate(dayDetailProvider(widget.dayFolder));
+    } on Object {
+      // Any write failure surfaces the neutral save-failed banner (R010).
+      if (!mounted) {
+        return;
+      }
+      setState(() => _saveState = _SaveState.failed);
+    }
+  }
+
+  /// Opens this pair's frames in an immersive fullscreen view (has-photo only),
+  /// seeded from this card's current large-lens state.
+  Future<void> _openFullscreen() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => _FullscreenPhotoView(
+          initialLargeLens: _largeLens,
+          backBytes: widget.view.backBytes,
+          frontBytes: widget.view.frontBytes,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final view = widget.view;
+    final hasPhoto = view.entry.state == DayState.hasPhoto;
+
+    final photoRegion = hasPhoto
+        ? _FlipCard(
+            largeLens: _largeLens,
+            insetVisible: _insetVisible,
+            backBytes: view.backBytes,
+            frontBytes: view.frontBytes,
+            onTapLarge: () => setState(() => _insetVisible = !_insetVisible),
+            onTapInset: () => setState(
+              () => _largeLens = _largeLens == CameraLens.back
+                  ? CameraLens.front
+                  : CameraLens.back,
+            ),
+          )
+        : _NoPhotoPanel(label: l10n.dayDetailNoPhotoLabel);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Stack(
+          children: [
+            SizedBox(height: 360, child: photoRegion),
+            // Fullscreen is only meaningful for a pair that has frames to show;
+            // it sits in the card's top-right corner.
+            if (hasPhoto)
+              Positioned(
+                top: AppPrimitives.space2,
+                right: AppPrimitives.space2,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: IconButton(
+                    icon: const Icon(Icons.fullscreen, color: Colors.white),
+                    tooltip: l10n.dayDetailFullscreenLabel,
+                    onPressed: () => unawaited(_openFullscreen()),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: AppPrimitives.space4),
+        _NoteEditor(
+          controller: _noteController,
+          saveState: _saveState,
+          onSave: () => unawaited(_saveNote()),
+        ),
+      ],
+    );
+  }
+}
+
+/// The neutral panel for a day with no parseable pair at all (interrupted /
+/// fully-corrupt day): a calm centered no-photo message with NO note editor,
+/// since there is no marker to attach a note to. Distinct from a no-photo PAIR
+/// (which has a marker and keeps its note editor) handled inside [_PairCard].
+class _EmptyDayPanel extends StatelessWidget {
+  const _EmptyDayPanel({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.all(AppPrimitives.space4),
+      child: _NoPhotoPanel(label: label),
+    );
+  }
+}
+
+/// The immersive fullscreen photo view pushed from a pair card's fullscreen
+/// button (has-photo pairs only).
 ///
 /// Fills the screen on a black surface with the same picture-in-picture
 /// flip-card — tap the large frame to toggle the inset, tap the inset to swap
-/// which lens is large — so the fullscreen view behaves like the inline card,
-/// just edge-to-edge. It owns its own large-lens / inset state (seeded from the
-/// caller's [initialLargeLens]) so toggling here does not disturb the inline
-/// card behind it. A single close (X) affordance sits in the top-right; tapping
-/// it pops back to the detail screen.
+/// which lens is large. It owns its own large-lens / inset state (seeded from
+/// the caller's [initialLargeLens]). A single close (X) affordance sits in the
+/// top-right; tapping it pops back to the detail screen.
 class _FullscreenPhotoView extends StatefulWidget {
   const _FullscreenPhotoView({
     required this.initialLargeLens,
@@ -317,11 +371,7 @@ class _FullscreenPhotoView extends StatefulWidget {
     required this.frontBytes,
   });
 
-  /// Which lens is large when the fullscreen view opens (the inline card's
-  /// current large lens, so it opens on what the user was already viewing).
   final CameraLens initialLargeLens;
-
-  /// The back/front lens frame bytes (null shows the neutral placeholder).
   final Uint8List? backBytes;
   final Uint8List? frontBytes;
 
@@ -534,7 +584,7 @@ class _FramePlaceholder extends StatelessWidget {
   }
 }
 
-/// The neutral no-photo panel shown for any non-has-photo day: a calm
+/// The neutral no-photo panel shown for any non-has-photo pair: a calm
 /// [ZackColors.missed]-toned [label] with a quiet glyph, never a failure
 /// surface (R010). The note editor stays available below it.
 class _NoPhotoPanel extends StatelessWidget {
@@ -562,20 +612,15 @@ class _NoPhotoPanel extends StatelessWidget {
   }
 }
 
-/// The note editor shared across has-photo and no-photo days: a multi-line
-/// [TextField] seeded from the day's note with a save affordance that doubles
-/// as the success surface.
+/// A pair's note editor: a multi-line [TextField] seeded from the pair's note
+/// with a save affordance that doubles as the success surface.
 ///
 /// On a successful write the save button's *label* transforms — for ~2s it
 /// shows a check-in-circle glyph (and is disabled) before reverting to the
-/// normal `dayDetailSaveNoteLabel`, so the confirmation lives in the button
-/// rather than as a separate status line. The button keeps a fixed footprint
-/// across the swap (the confirmation is a single glyph, not wider text), so the
-/// transform never resizes the button or shifts the surrounding layout. A
-/// failed write keeps the neutral `dayDetailNoteSaveFailedLabel` banner in the
-/// [ZackColors.missed] tone below the button — never alarm red (R010). The
-/// glyph/label swap is wrapped in an [AnimatedSwitcher] so it cross-fades rather
-/// than jumping.
+/// normal `dayDetailSaveNoteLabel`. The button keeps a fixed footprint across
+/// the swap so the transform never resizes it or shifts the surrounding layout.
+/// A failed write keeps the neutral `dayDetailNoteSaveFailedLabel` banner in
+/// the [ZackColors.missed] tone below the button -- never alarm red (R010).
 class _NoteEditor extends StatelessWidget {
   const _NoteEditor({
     required this.controller,
@@ -593,8 +638,6 @@ class _NoteEditor extends StatelessWidget {
     final zack = Theme.of(context).extension<ZackColors>()!;
 
     final saved = saveState == _SaveState.saved;
-    // While saved (or saving) the button is inert: a fresh tap is meaningless
-    // mid-write, and the saved window is a confirmation, not a re-save target.
     final onPressed =
         saveState == _SaveState.saving || saved ? null : onSave;
 
@@ -616,17 +659,13 @@ class _NoteEditor extends StatelessWidget {
           child: ElevatedButton(
             onPressed: onPressed,
             // The button's footprint is pinned to the normal save label so the
-            // saved-confirmation swap never resizes it (the user's flicker
-            // report). A [Stack] always lays out an invisible copy of the save
-            // label as the size-defining floor; on top, an [AnimatedSwitcher]
-            // cross-fades between the visible save label and a single
-            // check-in-circle confirmation glyph — same width either way, so
-            // the surrounding layout never shifts.
+            // saved-confirmation swap never resizes it. A [Stack] lays out an
+            // invisible copy of the save label as the size-defining floor; on
+            // top, an [AnimatedSwitcher] cross-fades between the visible save
+            // label and a single check-in-circle confirmation glyph.
             child: Stack(
               alignment: Alignment.center,
               children: [
-                // Invisible size floor: reserves the save label's width so the
-                // narrower check glyph cannot shrink the button.
                 Opacity(
                   opacity: 0,
                   child: Text(l10n.dayDetailSaveNoteLabel),
@@ -648,8 +687,6 @@ class _NoteEditor extends StatelessWidget {
             ),
           ),
         ),
-        // A failed write keeps the calm save-failed banner in the missed tone.
-        // Idle / saving / saved show nothing here (saved lives in the button).
         if (saveState == _SaveState.failed)
           Padding(
             padding: const EdgeInsets.only(top: AppPrimitives.space2),

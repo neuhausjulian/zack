@@ -148,7 +148,12 @@ class RealEntryReader implements EntryReader {
       }
       if (parsed.frames.isNotEmpty) {
         // A real capture: best possible match, return immediately.
-        return DayEntry(dayFolder, classifyDayState(parsed), parsed);
+        return DayEntry(
+          dayFolder,
+          classifyDayState(parsed),
+          parsed,
+          entryFile: marker.name,
+        );
       }
       // Empty-frames record (missed / no-photo). Remember the most recent one
       // (first seen, since markers are descending) as the fallback if no real
@@ -157,11 +162,182 @@ class RealEntryReader implements EntryReader {
         dayFolder,
         classifyDayState(parsed),
         parsed,
+        entryFile: marker.name,
       );
     }
     // No non-empty-frames capture: fall back to the most-recent parseable
     // record, or unknown when every candidate failed to parse.
     return mostRecentParseable ?? DayEntry(dayFolder, DayState.unknown, null);
+  }
+
+  @override
+  Future<List<DayEntry>> readEntriesForDay(String dayFolder) async {
+    // Resolve the day dir; an unlisted folder is a programming error (null
+    // child), kept visible as a StateError to match readEntryForDay.
+    final treeUri = await _store.readTreeUri();
+    if (treeUri == null) {
+      throw const StorageNoFolderPicked('no SAF tree URI persisted');
+    }
+    final dayDir = await _safUtil.child(treeUri, <String>[dayFolder]);
+    if (dayDir == null) {
+      throw StateError('unknown day folder: $dayFolder');
+    }
+
+    // List every commit marker in the day dir. Newest-first by descending name
+    // (== descending chronological for the sortable timestamp prefix), so the
+    // detail view's pair list leads with the most recent capture.
+    final children = await _safUtil.list(dayDir.uri);
+    final markers = [
+      for (final child in children)
+        if (!child.isDir && child.name.endsWith(_entryJsonSuffix)) child,
+    ]..sort((a, b) => b.name.compareTo(a.name));
+
+    // Parse each marker isolated: a corrupt/unreadable marker is SKIPPED (absent
+    // from the list) rather than surfaced as an unknown entry, since a corrupt
+    // marker has no addressable frames or note for the detail view to show.
+    final entries = <DayEntry>[];
+    for (final marker in markers) {
+      final parsed = await _tryReadEntry(marker.uri);
+      if (parsed == null) {
+        continue;
+      }
+      entries.add(
+        DayEntry(
+          dayFolder,
+          classifyDayState(parsed),
+          parsed,
+          entryFile: marker.name,
+        ),
+      );
+    }
+    return entries;
+  }
+
+  @override
+  Future<void> writeNoteForCapture(
+    String dayFolder,
+    String entryFile,
+    String note,
+  ) async {
+    // Resolve the stored tree; its absence is the "no folder picked" state.
+    final treeUri = await _store.readTreeUri();
+    if (treeUri == null) {
+      throw const StorageNoFolderPicked('no SAF tree URI persisted');
+    }
+
+    // Write reachability (a note write writes), so checkWrite:true (MEM043).
+    final reachable =
+        await _safUtil.hasPersistedPermission(treeUri, checkWrite: true);
+    if (!reachable) {
+      throw StorageFolderUnreachable(
+        'no persisted write permission for tree $treeUri',
+      );
+    }
+
+    // Resolve the day dir, then the NAMED marker directly as a child. A null
+    // day dir or null marker child is a programming error (the caller passed an
+    // entryFile readEntriesForDay never yielded), kept visible as a StateError.
+    final dayDir = await _safUtil.child(treeUri, <String>[dayFolder]);
+    if (dayDir == null) {
+      throw StateError('unknown day folder: $dayFolder');
+    }
+    final markerChild =
+        await _safUtil.child(treeUri, <String>[dayFolder, entryFile]);
+    if (markerChild == null) {
+      throw StateError('unknown entry marker: $dayFolder/$entryFile');
+    }
+
+    // Read the named marker's current bytes, additively fill its note slot, and
+    // re-persist over the SAME child name (overwrite). A read failure here is a
+    // programming/corruption error on a marker the caller just listed — surface
+    // it as the typed write failure rather than silently dropping the note.
+    final Map<String, dynamic> current;
+    try {
+      final bytes = await _safStream.readFileBytes(markerChild.uri);
+      current = jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
+    } on Object catch (error) {
+      throw StorageWriteFailed(
+        'failed to read marker $dayFolder/$entryFile for note write: $error',
+      );
+    }
+
+    final updated = entryJsonWithNote(current, note);
+    final outBytes = utf8.encode(
+      const JsonEncoder.withIndent('  ').convert(updated),
+    );
+    try {
+      await _safStream.writeFileBytes(
+        dayDir.uri,
+        entryFile,
+        'application/json',
+        Uint8List.fromList(outBytes),
+        overwrite: true,
+      );
+    } on Object catch (error) {
+      throw StorageWriteFailed(
+        'failed to write note for $dayFolder/$entryFile: $error',
+      );
+    }
+  }
+
+  @override
+  Future<void> deleteEntry(String dayFolder, String entryFile) async {
+    // Resolve the stored tree; its absence is the "no folder picked" state.
+    final treeUri = await _store.readTreeUri();
+    if (treeUri == null) {
+      throw const StorageNoFolderPicked('no SAF tree URI persisted');
+    }
+
+    // A delete writes, so checkWrite:true reachability (MEM043).
+    final reachable =
+        await _safUtil.hasPersistedPermission(treeUri, checkWrite: true);
+    if (!reachable) {
+      throw StorageFolderUnreachable(
+        'no persisted write permission for tree $treeUri',
+      );
+    }
+
+    // Resolve the named marker; read its frame references so the photos are
+    // deleted too (no orphan files after a delete/retake). A missing marker is
+    // tolerated as already-deleted (idempotent), not an error.
+    final markerChild =
+        await _safUtil.child(treeUri, <String>[dayFolder, entryFile]);
+    if (markerChild == null) {
+      return; // already gone — idempotent delete.
+    }
+
+    // Best-effort: collect the marker's frame filenames before deleting it, so
+    // the two photos can be removed by name. A parse failure leaves frames
+    // empty -- we still delete the marker itself below.
+    final frameFiles = <String>[];
+    final parsed = await _tryReadEntry(markerChild.uri);
+    if (parsed != null) {
+      for (final frame in parsed.frames) {
+        frameFiles.add(frame.file);
+      }
+    }
+
+    // Delete each frame photo, then the commit marker. Each delete is isolated:
+    // an already-absent file (a partial prior delete) does not abort the rest,
+    // so the operation converges on "this pair's files are gone" idempotently.
+    for (final fileName in frameFiles) {
+      final frameChild =
+          await _safUtil.child(treeUri, <String>[dayFolder, fileName]);
+      if (frameChild != null) {
+        try {
+          await _safUtil.delete(frameChild.uri, false);
+        } on Object {
+          // Tolerate a failed individual frame delete (best effort).
+        }
+      }
+    }
+    try {
+      await _safUtil.delete(markerChild.uri, false);
+    } on Object catch (error) {
+      throw StorageWriteFailed(
+        'failed to delete marker $dayFolder/$entryFile: $error',
+      );
+    }
   }
 
   @override

@@ -41,6 +41,14 @@ class _FakeSafUtilPlatform extends SafUtilPlatform
   /// a directory doc here for the day under test.
   SafDocumentFile? childResult = _doc('day');
 
+  /// Per-last-name overrides for `child()`: when the final name in the `names`
+  /// list matches a key here, that doc (or null) is returned instead of
+  /// [childResult]. Lets a multi-pair test resolve a NAMED marker / frame file
+  /// distinctly from the day dir. The default day-dir path (names == the day
+  /// folder) still falls through to [childResult].
+  final Map<String, SafDocumentFile?> childByName =
+      <String, SafDocumentFile?>{};
+
   /// What `hasPersistedPermission` reports (reachability); a test may flip it.
   bool hasPermission = true;
 
@@ -50,6 +58,11 @@ class _FakeSafUtilPlatform extends SafUtilPlatform
 
   /// `(uri, names)` pairs passed to `child()`, in call order.
   final List<List<String>> childCalls = <List<String>>[];
+
+  /// `(uri, isDir)` pairs passed to `delete()`, in call order — lets a delete
+  /// test assert exactly which files were removed (frames + marker).
+  final List<({String uri, bool isDir})> deleteCalls =
+      <({String uri, bool isDir})>[];
 
   @override
   Future<bool> hasPersistedPermission(
@@ -68,7 +81,15 @@ class _FakeSafUtilPlatform extends SafUtilPlatform
   @override
   Future<SafDocumentFile?> child(String uri, List<String> names) async {
     childCalls.add(<String>[uri, ...names]);
+    if (names.isNotEmpty && childByName.containsKey(names.last)) {
+      return childByName[names.last];
+    }
     return childResult;
+  }
+
+  @override
+  Future<void> delete(String uri, bool isDir) async {
+    deleteCalls.add((uri: uri, isDir: isDir));
   }
 }
 
@@ -619,5 +640,261 @@ void main() {
       () => reader.writeNoteForDay('2099-01-01', 'n'),
       throwsStateError,
     );
+  });
+
+  // --- M005 UAT round 3: multi-pair detail + per-pair note + delete seam ---
+
+  /// A two-frame has-photo record at [startedAt] (back then front).
+  CaptureRecord pairRecord(String id, DateTime startedAt) => CaptureRecord(
+        captureId: id,
+        startedAt: startedAt,
+        frames: <CapturedFrame>[
+          CapturedFrame(
+            lens: CameraLens.back,
+            filePath: '/tmp/$id-back.jpg',
+            capturedAt: startedAt,
+          ),
+          CapturedFrame(
+            lens: CameraLens.front,
+            filePath: '/tmp/$id-front.jpg',
+            capturedAt: startedAt,
+          ),
+        ],
+      );
+
+  test(
+      'readEntriesForDay returns ALL parseable markers newest-first, each with '
+      'its own entryFile, skipping a corrupt marker', () async {
+    // Three markers in the day dir: two real captures (09:00, 16:00) and one
+    // corrupt. readEntriesForDay returns both real pairs newest-first and drops
+    // the corrupt marker entirely (not surfaced as an unknown entry).
+    final early = pairRecord('cap-09', DateTime.utc(2026, 6, 4, 9));
+    final late = pairRecord('cap-16', DateTime.utc(2026, 6, 4, 16));
+    const earlyName = '2026-06-04_09-00-00_0000_entry.json';
+    const lateName = '2026-06-04_16-00-00_0000_entry.json';
+    const corruptName = '2026-06-04_12-00-00_0000_entry.json';
+    seedMarker(earlyName, fakeHasPhotoDay(early));
+    seedMarker(lateName, fakeHasPhotoDay(late));
+    // A corrupt marker: valid filename, non-JSON bytes.
+    final corruptMarker = _marker(corruptName);
+    fakeUtil.listResult = <SafDocumentFile>[
+      ...fakeUtil.listResult,
+      corruptMarker,
+    ];
+    fakeStream.bytesByUri[corruptMarker.uri] =
+        Uint8List.fromList(utf8.encode('not json {'));
+    final reader = buildReader();
+
+    final entries = await reader.readEntriesForDay('2026-06-04');
+
+    expect(entries, hasLength(2));
+    // Newest-first: 16:00 then 09:00.
+    expect(entries[0].entry!.captureId, 'cap-16');
+    expect(entries[0].entryFile, lateName);
+    expect(entries[1].entry!.captureId, 'cap-09');
+    expect(entries[1].entryFile, earlyName);
+  });
+
+  test(
+      'readEntriesForDay returns empty list for a day with no parseable marker',
+      () async {
+    // Only photos, no commit marker.
+    fakeUtil.listResult = <SafDocumentFile>[
+      _doc('2026-06-04_10-00-00_0000_back.jpg', isDir: false),
+    ];
+    final reader = buildReader();
+
+    expect(await reader.readEntriesForDay('2026-06-04'), isEmpty);
+  });
+
+  test('readEntriesForDay throws StateError for an unlisted folder', () async {
+    fakeUtil.childResult = null;
+    final reader = buildReader();
+
+    await expectLater(
+      () => reader.readEntriesForDay('2099-01-01'),
+      throwsStateError,
+    );
+  });
+
+  test(
+      'writeNoteForCapture writes onto the NAMED marker (not the D028 pick), '
+      'reusing that child name, overwrite:true', () async {
+    // Two real captures; write a note onto the EARLIER (09:00) one explicitly,
+    // proving per-pair addressing rather than always the most-recent.
+    final early = pairRecord('cap-09', DateTime.utc(2026, 6, 4, 9));
+    const earlyName = '2026-06-04_09-00-00_0000_entry.json';
+    final earlyMarker = _marker(earlyName);
+    fakeUtil.listResult = <SafDocumentFile>[earlyMarker];
+    fakeStream.bytesByUri[earlyMarker.uri] = _jsonBytes(fakeHasPhotoDay(early));
+    // The named-marker child() resolves to the marker doc so the adapter reads
+    // its current bytes before the additive note fill.
+    fakeUtil.childByName[earlyName] = earlyMarker;
+    final reader = buildReader();
+
+    await reader.writeNoteForCapture('2026-06-04', earlyName, 'note on early');
+
+    final call = fakeStream.writeCalls.single;
+    expect(call.fileName, earlyName);
+    expect(call.mime, 'application/json');
+    expect(call.overwrite, isTrue);
+    final written = entryJsonParse(
+      jsonDecode(utf8.decode(call.data)) as Map<String, dynamic>,
+    );
+    expect(written.captureId, 'cap-09');
+    expect(entryJsonNote(written), 'note on early');
+  });
+
+  test('writeNoteForCapture throws StateError for an unknown marker', () async {
+    fakeUtil.childByName['2026-06-04_missing_entry.json'] = null;
+    final reader = buildReader();
+
+    await expectLater(
+      () => reader.writeNoteForCapture(
+        '2026-06-04',
+        '2026-06-04_missing_entry.json',
+        'n',
+      ),
+      throwsStateError,
+    );
+  });
+
+  test('writeNoteForCapture checks WRITE reachability (checkWrite:true)',
+      () async {
+    fakeUtil.hasPermission = false;
+    final reader = buildReader();
+
+    await expectLater(
+      () =>
+          reader.writeNoteForCapture('2026-06-04', 'x_entry.json', 'n'),
+      throwsA(isA<StorageFolderUnreachable>()),
+    );
+    expect(fakeStream.writeCalls, isEmpty);
+  });
+
+  test(
+      'deleteEntry removes the marker AND both frame photos by name '
+      '(no orphans)', () async {
+    final record = pairRecord('cap-del', DateTime.utc(2026, 6, 4, 14, 30, 12));
+    const markerName = '2026-06-04_14-30-12_0000_entry.json';
+    final backName = entryFileName(record.startedAt, CameraLens.back);
+    final frontName = entryFileName(record.startedAt, CameraLens.front);
+    final markerDoc = _marker(markerName);
+    fakeStream.bytesByUri[markerDoc.uri] = _jsonBytes(fakeHasPhotoDay(record));
+    // Named child() resolution: the marker + both frames resolve to file docs.
+    fakeUtil.childByName[markerName] = markerDoc;
+    fakeUtil.childByName[backName] = _doc(backName, isDir: false);
+    fakeUtil.childByName[frontName] = _doc(frontName, isDir: false);
+    final reader = buildReader();
+
+    await reader.deleteEntry('2026-06-04', markerName);
+
+    // Three deletes: both frames and the marker, all as files (isDir false).
+    final deletedUris = fakeUtil.deleteCalls.map((c) => c.uri).toSet();
+    expect(
+      deletedUris,
+      containsAll(<String>[
+        markerDoc.uri,
+        _doc(backName, isDir: false).uri,
+        _doc(frontName, isDir: false).uri,
+      ]),
+    );
+    expect(fakeUtil.deleteCalls.every((c) => !c.isDir), isTrue);
+  });
+
+  test('deleteEntry tolerates an already-absent marker (idempotent)', () async {
+    fakeUtil.childByName['2026-06-04_gone_entry.json'] = null;
+    final reader = buildReader();
+
+    // No throw, no delete attempted.
+    await reader.deleteEntry('2026-06-04', '2026-06-04_gone_entry.json');
+    expect(fakeUtil.deleteCalls, isEmpty);
+  });
+
+  test('deleteEntry checks WRITE reachability (checkWrite:true)', () async {
+    fakeUtil.hasPermission = false;
+    final reader = buildReader();
+
+    await expectLater(
+      () => reader.deleteEntry('2026-06-04', 'x_entry.json'),
+      throwsA(isA<StorageFolderUnreachable>()),
+    );
+    expect(fakeUtil.deleteCalls, isEmpty);
+  });
+
+  test(
+      'FakeEntryReader.readEntriesForDay mirrors the real adapter: all pairs '
+      'newest-first via the pairs seed', () async {
+    final early = pairRecord('cap-09', DateTime.utc(2026, 6, 4, 9));
+    final late = pairRecord('cap-16', DateTime.utc(2026, 6, 4, 16));
+    const earlyName = '2026-06-04_09-00-00_0000_entry.json';
+    const lateName = '2026-06-04_16-00-00_0000_entry.json';
+    final reader = FakeEntryReader(
+      const <String, Map<String, dynamic>>{},
+      pairs: <String, List<FakePair>>{
+        '2026-06-04': <FakePair>[
+          FakePair(earlyName, fakeHasPhotoDay(early)),
+          FakePair(lateName, fakeHasPhotoDay(late)),
+        ],
+      },
+    );
+
+    final entries = await reader.readEntriesForDay('2026-06-04');
+    expect(
+      entries.map((e) => e.entry!.captureId),
+      <String>['cap-16', 'cap-09'],
+    );
+    expect(entries.map((e) => e.entryFile), <String>[lateName, earlyName]);
+  });
+
+  test(
+      'FakeEntryReader.writeNoteForCapture mutates only the named pair, '
+      'observable via readEntriesForDay', () async {
+    final early = pairRecord('cap-09', DateTime.utc(2026, 6, 4, 9));
+    final late = pairRecord('cap-16', DateTime.utc(2026, 6, 4, 16));
+    const earlyName = '2026-06-04_09-00-00_0000_entry.json';
+    const lateName = '2026-06-04_16-00-00_0000_entry.json';
+    final reader = FakeEntryReader(
+      const <String, Map<String, dynamic>>{},
+      pairs: <String, List<FakePair>>{
+        '2026-06-04': <FakePair>[
+          FakePair(earlyName, fakeHasPhotoDay(early)),
+          FakePair(lateName, fakeHasPhotoDay(late)),
+        ],
+      },
+    );
+
+    await reader.writeNoteForCapture('2026-06-04', earlyName, 'only early');
+
+    final after = await reader.readEntriesForDay('2026-06-04');
+    final earlyEntry = after.firstWhere((e) => e.entryFile == earlyName);
+    final lateEntry = after.firstWhere((e) => e.entryFile == lateName);
+    expect(entryJsonNote(earlyEntry.entry!), 'only early');
+    // The other pair is untouched.
+    expect(entryJsonNote(lateEntry.entry!), isNull);
+  });
+
+  test(
+      'FakeEntryReader.deleteEntry drops only the named pair from '
+      'readEntriesForDay', () async {
+    final early = pairRecord('cap-09', DateTime.utc(2026, 6, 4, 9));
+    final late = pairRecord('cap-16', DateTime.utc(2026, 6, 4, 16));
+    const earlyName = '2026-06-04_09-00-00_0000_entry.json';
+    const lateName = '2026-06-04_16-00-00_0000_entry.json';
+    final reader = FakeEntryReader(
+      const <String, Map<String, dynamic>>{},
+      pairs: <String, List<FakePair>>{
+        '2026-06-04': <FakePair>[
+          FakePair(earlyName, fakeHasPhotoDay(early)),
+          FakePair(lateName, fakeHasPhotoDay(late)),
+        ],
+      },
+    );
+
+    await reader.deleteEntry('2026-06-04', earlyName);
+
+    final after = await reader.readEntriesForDay('2026-06-04');
+    expect(after, hasLength(1));
+    expect(after.single.entryFile, lateName);
   });
 }

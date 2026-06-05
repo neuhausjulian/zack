@@ -91,8 +91,8 @@ final class ThumbnailCacheProvider
 String _$thumbnailCacheHash() => r'df1b256cf70315aad5b29a49518825942465f0de';
 
 /// Resolves the has-photo cell's downscaled thumbnail bytes for [dayFolder],
-/// served from the shared [thumbnailCacheProvider] on a hit and read through the
-/// [entryReaderProvider] seam on a miss.
+/// served from the shared [thumbnailCacheProvider] on a hit and read through
+/// the [entryReaderProvider] seam on a miss.
 ///
 /// The perf seam between the calendar cell and the cache+reader (R012): it does
 /// NOT touch the proven S03 `calendarMonth` fan-out — the month grid still
@@ -118,8 +118,8 @@ String _$thumbnailCacheHash() => r'df1b256cf70315aad5b29a49518825942465f0de';
 final dayThumbnailProvider = DayThumbnailFamily._();
 
 /// Resolves the has-photo cell's downscaled thumbnail bytes for [dayFolder],
-/// served from the shared [thumbnailCacheProvider] on a hit and read through the
-/// [entryReaderProvider] seam on a miss.
+/// served from the shared [thumbnailCacheProvider] on a hit and read through
+/// the [entryReaderProvider] seam on a miss.
 ///
 /// The perf seam between the calendar cell and the cache+reader (R012): it does
 /// NOT touch the proven S03 `calendarMonth` fan-out — the month grid still
@@ -150,8 +150,8 @@ final class DayThumbnailProvider
         >
     with $FutureModifier<Uint8List?>, $FutureProvider<Uint8List?> {
   /// Resolves the has-photo cell's downscaled thumbnail bytes for [dayFolder],
-  /// served from the shared [thumbnailCacheProvider] on a hit and read through the
-  /// [entryReaderProvider] seam on a miss.
+  /// served from the shared [thumbnailCacheProvider] on a hit and read through
+  /// the [entryReaderProvider] seam on a miss.
   ///
   /// The perf seam between the calendar cell and the cache+reader (R012): it does
   /// NOT touch the proven S03 `calendarMonth` fan-out — the month grid still
@@ -218,8 +218,8 @@ final class DayThumbnailProvider
 String _$dayThumbnailHash() => r'9d3e23dd6f82fc1038c17639b353de20f65f2044';
 
 /// Resolves the has-photo cell's downscaled thumbnail bytes for [dayFolder],
-/// served from the shared [thumbnailCacheProvider] on a hit and read through the
-/// [entryReaderProvider] seam on a miss.
+/// served from the shared [thumbnailCacheProvider] on a hit and read through
+/// the [entryReaderProvider] seam on a miss.
 ///
 /// The perf seam between the calendar cell and the cache+reader (R012): it does
 /// NOT touch the proven S03 `calendarMonth` fan-out — the month grid still
@@ -253,8 +253,8 @@ final class DayThumbnailFamily extends $Family
       );
 
   /// Resolves the has-photo cell's downscaled thumbnail bytes for [dayFolder],
-  /// served from the shared [thumbnailCacheProvider] on a hit and read through the
-  /// [entryReaderProvider] seam on a miss.
+  /// served from the shared [thumbnailCacheProvider] on a hit and read through
+  /// the [entryReaderProvider] seam on a miss.
   ///
   /// The perf seam between the calendar cell and the cache+reader (R012): it does
   /// NOT touch the proven S03 `calendarMonth` fan-out — the month grid still

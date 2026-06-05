@@ -167,8 +167,24 @@ class _CountingThumbnailReader implements EntryReader {
       inner.readEntryForDay(dayFolder);
 
   @override
+  Future<List<DayEntry>> readEntriesForDay(String dayFolder) =>
+      inner.readEntriesForDay(dayFolder);
+
+  @override
   Future<void> writeNoteForDay(String dayFolder, String note) =>
       inner.writeNoteForDay(dayFolder, note);
+
+  @override
+  Future<void> writeNoteForCapture(
+    String dayFolder,
+    String entryFile,
+    String note,
+  ) =>
+      inner.writeNoteForCapture(dayFolder, entryFile, note);
+
+  @override
+  Future<void> deleteEntry(String dayFolder, String entryFile) =>
+      inner.deleteEntry(dayFolder, entryFile);
 
   @override
   Future<Uint8List?> readFrameBytes(String dayFolder, String fileName) =>

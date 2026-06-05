@@ -8,24 +8,25 @@ part of 'day_detail_controller.dart';
 
 // GENERATED CODE - DO NOT MODIFY BY HAND
 // ignore_for_file: type=lint, type=warning
-/// Resolves one day folder into a [DayDetailView] by fanning the read seam
-/// across that day's parsed entry plus both frames' real bytes.
+/// Resolves one day folder into its list of [DayDetailView]s (M005 UAT round 3)
+/// by fanning the read seam across EVERY parseable capture-pair plus each
+/// pair's frame bytes.
 ///
-/// Mirrors the S03 month fan-out (`calendarMonth`, MEM086) but keyed by day
-/// folder instead of month: reads [entryReaderProvider], calls
-/// [EntryReader.readEntryForDay] once, and — only when the day is
-/// [DayState.hasPhoto] — fans [EntryReader.readFrameBytes] across the entry's
-/// frames, resolving each frame to its lens so the detail view can place the
-/// back and front frames in the PiP flip-card.
+/// Reads [entryReaderProvider], calls [EntryReader.readEntriesForDay] once to
+/// get every pair newest-first, and for each has-photo pair fans
+/// [EntryReader.readFrameBytes] across its frames, resolving each frame to its
+/// lens so the detail view can place the back/front frames in that pair's PiP
+/// flip-card. A non-has-photo pair (no-photo / unanswered) resolves with null
+/// byte slots: only the neutral panel + its note editor render for it.
 ///
-/// A frame whose bytes come back null (missing / unreadable) leaves that lens's
+/// A frame whose bytes come back null (missing/unreadable) leaves that lens's
 /// bytes null in the view-model, surfacing the missing-frame condition as
 /// inspectable widget state (a neutral placeholder) rather than a throw — the
-/// read-side mirror of [EntryReader.readEntryForDay]'s corrupt-isolation. For
-/// any
-/// non-has-photo state (no-photo / unanswered / unknown) both lens byte slots
-/// stay null: there is no flip-card, only the neutral panel and the note
-/// editor.
+/// read-side mirror of the reader's corrupt-isolation.
+///
+/// An empty list means the day has no parseable pair at all (an interrupted or
+/// fully-corrupt day): the detail screen shows a single neutral no-photo panel
+/// with no note editor, since there is no marker to attach a note to.
 ///
 /// Returned as a `family` keyed by [dayFolder] so the detail screen watches one
 /// provider per day and Riverpod caches each resolved day independently.
@@ -33,24 +34,25 @@ part of 'day_detail_controller.dart';
 @ProviderFor(dayDetail)
 final dayDetailProvider = DayDetailFamily._();
 
-/// Resolves one day folder into a [DayDetailView] by fanning the read seam
-/// across that day's parsed entry plus both frames' real bytes.
+/// Resolves one day folder into its list of [DayDetailView]s (M005 UAT round 3)
+/// by fanning the read seam across EVERY parseable capture-pair plus each
+/// pair's frame bytes.
 ///
-/// Mirrors the S03 month fan-out (`calendarMonth`, MEM086) but keyed by day
-/// folder instead of month: reads [entryReaderProvider], calls
-/// [EntryReader.readEntryForDay] once, and — only when the day is
-/// [DayState.hasPhoto] — fans [EntryReader.readFrameBytes] across the entry's
-/// frames, resolving each frame to its lens so the detail view can place the
-/// back and front frames in the PiP flip-card.
+/// Reads [entryReaderProvider], calls [EntryReader.readEntriesForDay] once to
+/// get every pair newest-first, and for each has-photo pair fans
+/// [EntryReader.readFrameBytes] across its frames, resolving each frame to its
+/// lens so the detail view can place the back/front frames in that pair's PiP
+/// flip-card. A non-has-photo pair (no-photo / unanswered) resolves with null
+/// byte slots: only the neutral panel + its note editor render for it.
 ///
-/// A frame whose bytes come back null (missing / unreadable) leaves that lens's
+/// A frame whose bytes come back null (missing/unreadable) leaves that lens's
 /// bytes null in the view-model, surfacing the missing-frame condition as
 /// inspectable widget state (a neutral placeholder) rather than a throw — the
-/// read-side mirror of [EntryReader.readEntryForDay]'s corrupt-isolation. For
-/// any
-/// non-has-photo state (no-photo / unanswered / unknown) both lens byte slots
-/// stay null: there is no flip-card, only the neutral panel and the note
-/// editor.
+/// read-side mirror of the reader's corrupt-isolation.
+///
+/// An empty list means the day has no parseable pair at all (an interrupted or
+/// fully-corrupt day): the detail screen shows a single neutral no-photo panel
+/// with no note editor, since there is no marker to attach a note to.
 ///
 /// Returned as a `family` keyed by [dayFolder] so the detail screen watches one
 /// provider per day and Riverpod caches each resolved day independently.
@@ -58,29 +60,32 @@ final dayDetailProvider = DayDetailFamily._();
 final class DayDetailProvider
     extends
         $FunctionalProvider<
-          AsyncValue<DayDetailView>,
-          DayDetailView,
-          FutureOr<DayDetailView>
+          AsyncValue<List<DayDetailView>>,
+          List<DayDetailView>,
+          FutureOr<List<DayDetailView>>
         >
-    with $FutureModifier<DayDetailView>, $FutureProvider<DayDetailView> {
-  /// Resolves one day folder into a [DayDetailView] by fanning the read seam
-  /// across that day's parsed entry plus both frames' real bytes.
+    with
+        $FutureModifier<List<DayDetailView>>,
+        $FutureProvider<List<DayDetailView>> {
+  /// Resolves one day folder into its list of [DayDetailView]s (M005 UAT round 3)
+  /// by fanning the read seam across EVERY parseable capture-pair plus each
+  /// pair's frame bytes.
   ///
-  /// Mirrors the S03 month fan-out (`calendarMonth`, MEM086) but keyed by day
-  /// folder instead of month: reads [entryReaderProvider], calls
-  /// [EntryReader.readEntryForDay] once, and — only when the day is
-  /// [DayState.hasPhoto] — fans [EntryReader.readFrameBytes] across the entry's
-  /// frames, resolving each frame to its lens so the detail view can place the
-  /// back and front frames in the PiP flip-card.
+  /// Reads [entryReaderProvider], calls [EntryReader.readEntriesForDay] once to
+  /// get every pair newest-first, and for each has-photo pair fans
+  /// [EntryReader.readFrameBytes] across its frames, resolving each frame to its
+  /// lens so the detail view can place the back/front frames in that pair's PiP
+  /// flip-card. A non-has-photo pair (no-photo / unanswered) resolves with null
+  /// byte slots: only the neutral panel + its note editor render for it.
   ///
-  /// A frame whose bytes come back null (missing / unreadable) leaves that lens's
+  /// A frame whose bytes come back null (missing/unreadable) leaves that lens's
   /// bytes null in the view-model, surfacing the missing-frame condition as
   /// inspectable widget state (a neutral placeholder) rather than a throw — the
-  /// read-side mirror of [EntryReader.readEntryForDay]'s corrupt-isolation. For
-  /// any
-  /// non-has-photo state (no-photo / unanswered / unknown) both lens byte slots
-  /// stay null: there is no flip-card, only the neutral panel and the note
-  /// editor.
+  /// read-side mirror of the reader's corrupt-isolation.
+  ///
+  /// An empty list means the day has no parseable pair at all (an interrupted or
+  /// fully-corrupt day): the detail screen shows a single neutral no-photo panel
+  /// with no note editor, since there is no marker to attach a note to.
   ///
   /// Returned as a `family` keyed by [dayFolder] so the detail screen watches one
   /// provider per day and Riverpod caches each resolved day independently.
@@ -107,12 +112,12 @@ final class DayDetailProvider
 
   @$internal
   @override
-  $FutureProviderElement<DayDetailView> $createElement(
+  $FutureProviderElement<List<DayDetailView>> $createElement(
     $ProviderPointer pointer,
   ) => $FutureProviderElement(pointer);
 
   @override
-  FutureOr<DayDetailView> create(Ref ref) {
+  FutureOr<List<DayDetailView>> create(Ref ref) {
     final argument = this.argument as String;
     return dayDetail(ref, argument);
   }
@@ -128,32 +133,33 @@ final class DayDetailProvider
   }
 }
 
-String _$dayDetailHash() => r'b1847c45d8d763736e945361a81eef7b47b11aad';
+String _$dayDetailHash() => r'a6ad16eaad21907fcecefc9c71f002eb045da609';
 
-/// Resolves one day folder into a [DayDetailView] by fanning the read seam
-/// across that day's parsed entry plus both frames' real bytes.
+/// Resolves one day folder into its list of [DayDetailView]s (M005 UAT round 3)
+/// by fanning the read seam across EVERY parseable capture-pair plus each
+/// pair's frame bytes.
 ///
-/// Mirrors the S03 month fan-out (`calendarMonth`, MEM086) but keyed by day
-/// folder instead of month: reads [entryReaderProvider], calls
-/// [EntryReader.readEntryForDay] once, and — only when the day is
-/// [DayState.hasPhoto] — fans [EntryReader.readFrameBytes] across the entry's
-/// frames, resolving each frame to its lens so the detail view can place the
-/// back and front frames in the PiP flip-card.
+/// Reads [entryReaderProvider], calls [EntryReader.readEntriesForDay] once to
+/// get every pair newest-first, and for each has-photo pair fans
+/// [EntryReader.readFrameBytes] across its frames, resolving each frame to its
+/// lens so the detail view can place the back/front frames in that pair's PiP
+/// flip-card. A non-has-photo pair (no-photo / unanswered) resolves with null
+/// byte slots: only the neutral panel + its note editor render for it.
 ///
-/// A frame whose bytes come back null (missing / unreadable) leaves that lens's
+/// A frame whose bytes come back null (missing/unreadable) leaves that lens's
 /// bytes null in the view-model, surfacing the missing-frame condition as
 /// inspectable widget state (a neutral placeholder) rather than a throw — the
-/// read-side mirror of [EntryReader.readEntryForDay]'s corrupt-isolation. For
-/// any
-/// non-has-photo state (no-photo / unanswered / unknown) both lens byte slots
-/// stay null: there is no flip-card, only the neutral panel and the note
-/// editor.
+/// read-side mirror of the reader's corrupt-isolation.
+///
+/// An empty list means the day has no parseable pair at all (an interrupted or
+/// fully-corrupt day): the detail screen shows a single neutral no-photo panel
+/// with no note editor, since there is no marker to attach a note to.
 ///
 /// Returned as a `family` keyed by [dayFolder] so the detail screen watches one
 /// provider per day and Riverpod caches each resolved day independently.
 
 final class DayDetailFamily extends $Family
-    with $FunctionalFamilyOverride<FutureOr<DayDetailView>, String> {
+    with $FunctionalFamilyOverride<FutureOr<List<DayDetailView>>, String> {
   DayDetailFamily._()
     : super(
         retry: null,
@@ -163,24 +169,25 @@ final class DayDetailFamily extends $Family
         isAutoDispose: true,
       );
 
-  /// Resolves one day folder into a [DayDetailView] by fanning the read seam
-  /// across that day's parsed entry plus both frames' real bytes.
+  /// Resolves one day folder into its list of [DayDetailView]s (M005 UAT round 3)
+  /// by fanning the read seam across EVERY parseable capture-pair plus each
+  /// pair's frame bytes.
   ///
-  /// Mirrors the S03 month fan-out (`calendarMonth`, MEM086) but keyed by day
-  /// folder instead of month: reads [entryReaderProvider], calls
-  /// [EntryReader.readEntryForDay] once, and — only when the day is
-  /// [DayState.hasPhoto] — fans [EntryReader.readFrameBytes] across the entry's
-  /// frames, resolving each frame to its lens so the detail view can place the
-  /// back and front frames in the PiP flip-card.
+  /// Reads [entryReaderProvider], calls [EntryReader.readEntriesForDay] once to
+  /// get every pair newest-first, and for each has-photo pair fans
+  /// [EntryReader.readFrameBytes] across its frames, resolving each frame to its
+  /// lens so the detail view can place the back/front frames in that pair's PiP
+  /// flip-card. A non-has-photo pair (no-photo / unanswered) resolves with null
+  /// byte slots: only the neutral panel + its note editor render for it.
   ///
-  /// A frame whose bytes come back null (missing / unreadable) leaves that lens's
+  /// A frame whose bytes come back null (missing/unreadable) leaves that lens's
   /// bytes null in the view-model, surfacing the missing-frame condition as
   /// inspectable widget state (a neutral placeholder) rather than a throw — the
-  /// read-side mirror of [EntryReader.readEntryForDay]'s corrupt-isolation. For
-  /// any
-  /// non-has-photo state (no-photo / unanswered / unknown) both lens byte slots
-  /// stay null: there is no flip-card, only the neutral panel and the note
-  /// editor.
+  /// read-side mirror of the reader's corrupt-isolation.
+  ///
+  /// An empty list means the day has no parseable pair at all (an interrupted or
+  /// fully-corrupt day): the detail screen shows a single neutral no-photo panel
+  /// with no note editor, since there is no marker to attach a note to.
   ///
   /// Returned as a `family` keyed by [dayFolder] so the detail screen watches one
   /// provider per day and Riverpod caches each resolved day independently.

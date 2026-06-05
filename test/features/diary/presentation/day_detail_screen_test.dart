@@ -542,4 +542,103 @@ void main() {
       expect(find.text(folder), findsOneWidget);
     });
   });
+
+  group('DayDetailScreen — multi-pair day (M005 UAT round 3)', () {
+    testWidgets(
+        'a day with two pairs renders two cards (two note fields, two '
+        'flip-cards) and saves each pair independently', (tester) async {
+      // Two captures on one day: 09:00 and 16:00. Each is a real pair with its
+      // own back/front bytes, so the screen renders two pair cards.
+      final early = _record(month, 9);
+      final late = _record(month, 16);
+      // Distinct startedAt instants so the two markers/frames have distinct
+      // names (the records share the day but differ by hour via _record's at).
+      final earlyName = entryJsonFileName(early.startedAt);
+      final lateName = entryJsonFileName(late.startedAt);
+      final earlyFrames = _frameNames(early);
+      final lateFrames = _frameNames(late);
+
+      // A tall surface so both 360px pair cards fit without lazy-list clipping
+      // (a lazy ListView only builds viewport-fitting items, MEM-noted), so the
+      // second card's note field is actually built and findable.
+      await tester.binding.setSurfaceSize(const Size(800, 1600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final reader = FakeEntryReader(
+        const <String, Map<String, dynamic>>{},
+        pairs: <String, List<FakePair>>{
+          folderFor(9): <FakePair>[
+            FakePair(earlyName, fakeHasPhotoDay(early)),
+            FakePair(lateName, fakeHasPhotoDay(late)),
+          ],
+        },
+        frameBytes: <String, Map<String, Uint8List>>{
+          folderFor(9): <String, Uint8List>{
+            earlyFrames.back: _backBytes,
+            earlyFrames.front: _frontBytes,
+            lateFrames.back: _backBytes,
+            lateFrames.front: _frontBytes,
+          },
+        },
+      );
+
+      await pumpDayDetail(
+        tester,
+        locale: const Locale('en'),
+        reader: reader,
+        dayFolder: folderFor(9),
+      );
+
+      // Two pair cards: two note fields, two save buttons, two fullscreen
+      // affordances. Each pair shows its two frames (4 images total).
+      expect(find.byType(TextField), findsNWidgets(2));
+      expect(find.byType(ElevatedButton), findsNWidgets(2));
+      expect(find.byIcon(Icons.fullscreen), findsNWidgets(2));
+      expect(find.byType(Image), findsNWidgets(4));
+
+      // Save a note into the FIRST pair's editor (the newest, 16:00). Only that
+      // pair's marker is written; the other pair is untouched.
+      await tester.enterText(find.byType(TextField).first, 'note on latest');
+      await tester.tap(find.byType(ElevatedButton).first);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      // The seam recorded the write onto the newest (16:00) marker only.
+      final entries = await reader.readEntriesForDay(folderFor(9));
+      final latest = entries.firstWhere((e) => e.entryFile == lateName);
+      final earliest = entries.firstWhere((e) => e.entryFile == earlyName);
+      expect(entryJsonNote(latest.entry!), 'note on latest');
+      expect(entryJsonNote(earliest.entry!), isNull);
+    });
+
+    testWidgets(
+        'a day with no parseable pair shows a single neutral panel and no '
+        'note field', (tester) async {
+      // A corrupt-only day: readEntriesForDay skips the corrupt marker, so the
+      // detail provider yields an empty list and the screen shows the neutral
+      // empty-day panel WITHOUT a note editor (nothing to attach a note to).
+      final reader = FakeEntryReader(<String, Map<String, dynamic>>{
+        folderFor(8): corruptEntryJson,
+      });
+
+      await pumpDayDetail(
+        tester,
+        locale: const Locale('en'),
+        reader: reader,
+        dayFolder: folderFor(8),
+      );
+
+      final context = tester.element(find.byType(DayDetailScreen));
+      final l10n = AppLocalizations.of(context);
+
+      expect(find.text(l10n.dayDetailNoPhotoLabel), findsOneWidget);
+      expect(find.byType(TextField), findsNothing);
+      // The back arrow is still present so the user can return to the calendar.
+      expect(find.byIcon(Icons.arrow_back), findsOneWidget);
+    });
+  });
 }
+
+/// A YYYY-MM-DD folder for `day` within June 2026 (top-level so the multi-pair
+/// group can reuse it without the per-group local helpers).
+String folderFor(int day) => _folder(DateTime(2026, 6), day);

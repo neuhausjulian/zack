@@ -17,6 +17,22 @@ const Map<String, dynamic> corruptEntryJson = <String, dynamic>{
   '_corrupt': true,
 };
 
+/// One seeded capture-pair marker for a multi-pair day: the on-disk commit
+/// marker [file] name and its raw entry.json [raw] map ([corruptEntryJson]
+/// marks a corrupt marker). Used with [FakeEntryReader]'s `pairs` seed so a
+/// test can model a day holding several pairs (M005 UAT round 3).
+class FakePair {
+  /// Creates a pair marker named [file] holding the raw entry.json [raw].
+  const FakePair(this.file, this.raw);
+
+  /// The `..._entry.json` commit-marker filename for this pair.
+  final String file;
+
+  /// The raw entry.json map for this pair ([corruptEntryJson] marks a corrupt
+  /// marker).
+  final Map<String, dynamic> raw;
+}
+
 /// A hardware-free, `dart:io`-free [EntryReader] for the read/list contract
 /// suite.
 ///
@@ -34,54 +50,182 @@ class FakeEntryReader implements EntryReader {
   /// bytes over the VM. A (dayFolder, fileName) pair left unseeded reads null,
   /// exercising the missing-frame placeholder path. Named so existing
   /// `FakeEntryReader(days)` call sites (S03 calendar tests) keep compiling.
+  ///
+  /// Optionally seeds [pairs] — a (dayFolder -> ordered list of (entryFile,
+  /// raw) markers) map for MULTI-PAIR days (M005 UAT round 3). When a day
+  /// appears in [pairs], [readEntriesForDay] returns them (corrupt skipped),
+  /// [readEntryForDay] selects the D028 representative across them, and the
+  /// marker-keyed note write / delete mutate that list. A day NOT in [pairs]
+  /// falls back to its single [days] record wrapped in one synthesized marker,
+  /// so existing single-record call sites keep their exact behaviour.
   FakeEntryReader(
     Map<String, Map<String, dynamic>> days, {
     Map<String, Map<String, Uint8List>>? frameBytes,
+    Map<String, List<FakePair>>? pairs,
   })  : _days = Map<String, Map<String, dynamic>>.from(days),
-        _frameBytes = frameBytes ?? const <String, Map<String, Uint8List>>{};
+        _frameBytes = frameBytes ?? const <String, Map<String, Uint8List>>{},
+        _pairs = <String, List<FakePair>>{
+          for (final entry
+              in (pairs ?? const <String, List<FakePair>>{}).entries)
+            entry.key: List<FakePair>.of(entry.value),
+        };
 
   final Map<String, Map<String, dynamic>> _days;
   final Map<String, Map<String, Uint8List>> _frameBytes;
+  final Map<String, List<FakePair>> _pairs;
+
+  /// The synthetic marker filename for a single-record [_days] day, derived
+  /// from the record's parsed `startedAt` as the real adapter would name it,
+  /// so a marker-keyed write/delete on a single-record day still addresses a
+  /// deterministic name. Corrupt records get a stable sentinel name.
+  String _syntheticMarker(Map<String, dynamic> raw) {
+    if (identical(raw, corruptEntryJson) || raw['_corrupt'] == true) {
+      return '_corrupt_entry.json';
+    }
+    try {
+      final startedAt = DateTime.parse(raw['startedAt'] as String);
+      return entryJsonFileName(startedAt);
+    } on Object {
+      return '_unparseable_entry.json';
+    }
+  }
+
+  /// The mutable marker list for [dayFolder]: the seeded [_pairs] list if
+  /// present, else a one-element list wrapping the single [_days] record under
+  /// a synthetic marker name (lazily promoted into [_pairs] so a note write /
+  /// delete mutates the same list a subsequent read observes). Null when the
+  /// folder was never seeded.
+  List<FakePair>? _markersFor(String dayFolder) {
+    final existing = _pairs[dayFolder];
+    if (existing != null) {
+      return existing;
+    }
+    final raw = _days[dayFolder];
+    if (raw == null) {
+      return null;
+    }
+    final promoted = <FakePair>[FakePair(_syntheticMarker(raw), raw)];
+    _pairs[dayFolder] = promoted;
+    return promoted;
+  }
+
+  /// Parses [pair] into a [DayEntry], isolating a corrupt marker to unknown
+  /// (entry null), mirroring [readEntryForDay]'s per-record isolation.
+  DayEntry _toDayEntry(String dayFolder, FakePair pair) {
+    final raw = pair.raw;
+    if (identical(raw, corruptEntryJson) || raw['_corrupt'] == true) {
+      return DayEntry(dayFolder, DayState.unknown, null, entryFile: pair.file);
+    }
+    try {
+      final parsed = entryJsonParse(raw);
+      return DayEntry(
+        dayFolder,
+        classifyDayState(parsed),
+        parsed,
+        entryFile: pair.file,
+      );
+    } on FormatException {
+      return DayEntry(dayFolder, DayState.unknown, null, entryFile: pair.file);
+    }
+  }
 
   @override
   Future<List<String>> listDays() async {
-    final keys = _days.keys.toList()..sort();
+    final keys = <String>{..._days.keys, ..._pairs.keys}.toList()..sort();
     return keys;
   }
 
   @override
   Future<DayEntry> readEntryForDay(String dayFolder) async {
-    final raw = _days[dayFolder];
-    if (raw == null) {
+    final markers = _markersFor(dayFolder);
+    if (markers == null) {
       // A folder that was never seeded/listed is a programming error, kept
       // distinct from corrupt content (which classifies to unknown, below).
       throw StateError('unknown day folder: $dayFolder');
     }
-    if (identical(raw, corruptEntryJson) || raw['_corrupt'] == true) {
-      return DayEntry(dayFolder, DayState.unknown, null);
+    // D028 representative selection across the day's markers, mirroring the
+    // real adapter: prefer the most-recent (descending name) REAL capture, else
+    // most-recent parseable record, else unknown.
+    final sorted = [...markers]..sort((a, b) => b.file.compareTo(a.file));
+    DayEntry? fallback;
+    for (final pair in sorted) {
+      final entry = _toDayEntry(dayFolder, pair);
+      if (entry.state == DayState.hasPhoto) {
+        return entry;
+      }
+      if (entry.state != DayState.unknown) {
+        fallback ??= entry;
+      }
     }
-    try {
-      final parsed = entryJsonParse(raw);
-      return DayEntry(dayFolder, classifyDayState(parsed), parsed);
-    } on FormatException {
-      // A parse failure (e.g. an unknown lens token) is isolated to this one
-      // day rather than aborting the list.
-      return DayEntry(dayFolder, DayState.unknown, null);
+    // Preserve the original entryFile of the representative when falling back,
+    // else surface unknown with the most-recent marker name (or none).
+    return fallback ??
+        DayEntry(
+          dayFolder,
+          DayState.unknown,
+          null,
+          entryFile: sorted.isEmpty ? '' : sorted.first.file,
+        );
+  }
+
+  @override
+  Future<List<DayEntry>> readEntriesForDay(String dayFolder) async {
+    final markers = _markersFor(dayFolder);
+    if (markers == null) {
+      throw StateError('unknown day folder: $dayFolder');
+    }
+    // Newest-first, corrupt markers skipped (absent from the list).
+    final sorted = [...markers]..sort((a, b) => b.file.compareTo(a.file));
+    return <DayEntry>[
+      for (final pair in sorted)
+        if (_toDayEntry(dayFolder, pair) case final e when e.entry != null) e,
+    ];
+  }
+
+  @override
+  Future<void> writeNoteForCapture(
+    String dayFolder,
+    String entryFile,
+    String note,
+  ) async {
+    final markers = _markersFor(dayFolder);
+    if (markers == null) {
+      throw StateError('unknown day folder: $dayFolder');
+    }
+    final index = markers.indexWhere((p) => p.file == entryFile);
+    if (index < 0) {
+      throw StateError('unknown entry marker: $dayFolder/$entryFile');
+    }
+    // Additive fill of only this marker's note slot (no in-place mutation), so
+    // a follow-up read of this pair observes the note while the rest of the
+    // pairs are untouched. Mirrors the real adapter's per-marker seam.
+    markers[index] =
+        FakePair(entryFile, entryJsonWithNote(markers[index].raw, note));
+  }
+
+  @override
+  Future<void> deleteEntry(String dayFolder, String entryFile) async {
+    final markers = _markersFor(dayFolder);
+    if (markers == null) {
+      throw StateError('unknown day folder: $dayFolder');
+    }
+    // Idempotent: removing an already-absent marker is a no-op. The VM fake has
+    // no separate frame files to drop (frameBytes is keyed independently); the
+    // real adapter deletes the marker AND its frame photos.
+    markers.removeWhere((p) => p.file == entryFile);
+    // Keep the legacy single-record map coherent for any reader that still
+    // consults _days directly: drop the day's record once no markers remain.
+    if (markers.isEmpty) {
+      _days.remove(dayFolder);
     }
   }
 
   @override
   Future<void> writeNoteForDay(String dayFolder, String note) async {
-    final raw = _days[dayFolder];
-    if (raw == null) {
-      // An unlisted folder is a programming error, matching readEntryForDay.
-      throw StateError('unknown day folder: $dayFolder');
-    }
-    // Additive read-modify-write of the note slot: fill only `note` via the
-    // production helper (no in-place mutation) and store the result back, so a
-    // follow-up readEntryForDay / entryJsonNote observes the written note while
-    // the rest of the record is untouched. Mirrors the real adapter's seam.
-    _days[dayFolder] = entryJsonWithNote(raw, note);
+    // Back-compat single-note write: select the D028 representative and write
+    // onto its marker via the per-capture path, so old call sites keep working.
+    final representative = await readEntryForDay(dayFolder);
+    await writeNoteForCapture(dayFolder, representative.entryFile, note);
   }
 
   @override
@@ -125,13 +269,14 @@ class ThrowingEntryReader implements EntryReader {
     this.inner, {
     this.throwOnWrite = false,
     this.throwOnReadBytes = false,
+    this.throwOnDelete = false,
   });
 
   /// The delegate that backs listDays/readEntryForDay and the non-throwing legs
   /// of writeNoteForDay/readFrameBytes.
   final FakeEntryReader inner;
 
-  /// When true, [writeNoteForDay] throws instead of delegating — forces S04's
+  /// When true, the note-write paths throw instead of delegating — forces S04's
   /// neutral save-failed state.
   final bool throwOnWrite;
 
@@ -139,12 +284,40 @@ class ThrowingEntryReader implements EntryReader {
   /// detail view's placeholder-on-read-failure path.
   final bool throwOnReadBytes;
 
+  /// When true, [deleteEntry] throws instead of delegating — exercises the
+  /// capture-flow delete/retake failure path (M005 UAT round 3).
+  final bool throwOnDelete;
+
   @override
   Future<List<String>> listDays() => inner.listDays();
 
   @override
   Future<DayEntry> readEntryForDay(String dayFolder) =>
       inner.readEntryForDay(dayFolder);
+
+  @override
+  Future<List<DayEntry>> readEntriesForDay(String dayFolder) =>
+      inner.readEntriesForDay(dayFolder);
+
+  @override
+  Future<void> writeNoteForCapture(
+    String dayFolder,
+    String entryFile,
+    String note,
+  ) async {
+    if (throwOnWrite) {
+      throw StateError('forced write failure for $dayFolder/$entryFile');
+    }
+    return inner.writeNoteForCapture(dayFolder, entryFile, note);
+  }
+
+  @override
+  Future<void> deleteEntry(String dayFolder, String entryFile) async {
+    if (throwOnDelete) {
+      throw StateError('forced delete failure for $dayFolder/$entryFile');
+    }
+    return inner.deleteEntry(dayFolder, entryFile);
+  }
 
   @override
   Future<void> writeNoteForDay(String dayFolder, String note) async {
