@@ -9,6 +9,7 @@ import 'package:zack/app.dart';
 import 'package:zack/core/routing/app_router.dart';
 import 'package:zack/features/capture/presentation/capture_controller.dart';
 import 'package:zack/features/capture/presentation/capture_screen.dart';
+import 'package:zack/features/diary/presentation/calendar_screen.dart';
 import 'package:zack/features/notifications/data/notification_scheduler_provider.dart';
 import 'package:zack/features/onboarding/data/onboarding_store_provider.dart';
 import 'package:zack/features/onboarding/presentation/onboarding_screen.dart';
@@ -23,7 +24,7 @@ import 'features/scheduling/data/fake_schedule_config_store.dart';
 /// Full-boot VM proof of the first-run onboarding gate (D024, R013): the
 /// assembled composition root ([ZackApp] + go_router + theme + gen-l10n) routes
 /// a fresh install (durable flag `false`) to `/onboarding` and a returning
-/// install (flag `true`) straight to `/capture`.
+/// install (flag `true`) to the calendar home (`/`, [CalendarScreen]).
 ///
 /// The redirect keys off the resolved [onboardingCompletedProvider], which
 /// reads the durable [onboardingStoreProvider]. This boots the FULL app with
@@ -136,23 +137,23 @@ void main() {
         expect(find.byType(CaptureScreen), findsNothing);
       });
 
-      testWidgets('a completed install stays on / with capture ($tag)',
+      testWidgets('a completed install stays on / with the calendar ($tag)',
           (tester) async {
         final boot = await bootApp(tester, locale: locale, completed: true);
 
-        // The flag resolved true, so `/` stays on capture and onboarding is
-        // never mounted.
+        // The flag resolved true, so `/` stays on the calendar home and
+        // onboarding is never mounted.
         expect(
           boot.router.routerDelegate.currentConfiguration.uri.path,
           '/',
         );
-        expect(find.byType(CaptureScreen), findsOneWidget);
+        expect(find.byType(CalendarScreen), findsOneWidget);
         expect(find.byType(OnboardingScreen), findsNothing);
       });
     }
 
     testWidgets(
-        'finishing onboarding marks the flag and routes to /capture (en)',
+        'finishing onboarding marks the flag and routes to the calendar (en)',
         (tester) async {
       final boot = await bootApp(
         tester,
@@ -167,7 +168,8 @@ void main() {
       );
 
       // Drive the always-enabled finish button: complete() marks the durable
-      // flag and the screen routes to /capture through the same router seam.
+      // flag and the screen routes to the calendar home (`/`) through the same
+      // router seam — so the user lands on the diary without an app restart.
       final l10n =
           AppLocalizations.of(tester.element(find.byType(OnboardingScreen)));
       await tester.tap(find.text(l10n.onboardingFinishButton));
@@ -177,9 +179,9 @@ void main() {
       expect(boot.onboardingStore.completed, isTrue);
       expect(
         boot.router.routerDelegate.currentConfiguration.uri.path,
-        '/capture',
+        '/',
       );
-      expect(find.byType(CaptureScreen), findsOneWidget);
+      expect(find.byType(CalendarScreen), findsOneWidget);
     });
   });
 }

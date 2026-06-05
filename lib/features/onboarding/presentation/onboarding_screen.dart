@@ -23,7 +23,7 @@ const Key onboardingScreenKey = ValueKey('onboarding-screen');
 /// camera + notification permission through the existing project-owned ports,
 /// shows a discarded dual-camera demonstration capture, surfaces the default
 /// 09:00-22:00 reminder window, fires one test notification, and finally marks
-/// onboarding complete and routes to `/capture`.
+/// onboarding complete and routes to the calendar home (`/`).
 ///
 /// All side effects run through [OnboardingController], which reads only
 /// providers, so this screen mounts under the VM with the same fakes that prove
@@ -141,9 +141,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     if (!mounted) {
       return;
     }
-    // Route to /capture through the same router seam the composition root uses.
-    // The flag now resolves `true`, so the redirect lets /capture stand.
-    ref.read(appRouterProvider).go('/capture');
+    // Route to the calendar home (`/`) through the same router seam the
+    // composition root uses, so a freshly-onboarded user lands on the diary
+    // month-grid — the same surface a returning install boots to — rather than
+    // on /capture (which left the user needing an app restart to reach home).
+    // The flag now resolves `true`, so the redirect lets `/` stand on the
+    // calendar.
+    ref.read(appRouterProvider).go('/');
   }
 }
 

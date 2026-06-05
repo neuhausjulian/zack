@@ -89,8 +89,18 @@ class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
 
   _SaveState _saveState = _SaveState.idle;
 
+  /// Reverts the button from its 2-second [_SaveState.saved] confirmation back
+  /// to idle. Held so a rapid re-save can cancel and restart the window
+  /// (debounce) rather than letting an older timer flip the button back early.
+  Timer? _savedRevertTimer;
+
+  /// How long the save button stays in its "Saved" check state after a
+  /// successful write before reverting to the normal save affordance.
+  static const Duration _savedConfirmationDuration = Duration(seconds: 2);
+
   @override
   void dispose() {
+    _savedRevertTimer?.cancel();
     _noteController.dispose();
     super.dispose();
   }
@@ -108,6 +118,9 @@ class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
   /// [_saveState] through saving -> saved/failed. On success the detail
   /// provider is invalidated so a re-read observes the written note.
   Future<void> _saveNote() async {
+    // Cancel any in-flight "Saved" revert so a fresh save restarts the 2s
+    // confirmation window cleanly (debounce) rather than reverting mid-way.
+    _savedRevertTimer?.cancel();
     setState(() => _saveState = _SaveState.saving);
     try {
       await ref
@@ -117,6 +130,14 @@ class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
         return;
       }
       setState(() => _saveState = _SaveState.saved);
+      // Hold the in-button check confirmation for 2s, then revert to the normal
+      // save affordance. Re-cancelled above on a rapid re-save (debounce).
+      _savedRevertTimer = Timer(_savedConfirmationDuration, () {
+        if (!mounted) {
+          return;
+        }
+        setState(() => _saveState = _SaveState.idle);
+      });
       // Re-read so the persisted note is the new seed if the screen reloads.
       ref.invalidate(dayDetailProvider(widget.dayFolder));
     } on Object {
@@ -150,27 +171,63 @@ class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
     context.go('/day/${days[target]}');
   }
 
+  /// Returns to the calendar: pop when poppable (came via push), else go home,
+  /// so the back arrow works whether the screen was pushed or deep-linked.
+  void _back(BuildContext context) {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/');
+    }
+  }
+
+  /// Opens the day's frames in an immersive fullscreen view (has-photo only).
+  /// The fullscreen overlay carries its own close (X) in the top-right and
+  /// reuses the same flip-card gestures, seeded from the screen's current
+  /// large-lens / inset state so it opens on whatever the user was viewing.
+  Future<void> _openFullscreen(DayDetailView view) async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => _FullscreenPhotoView(
+          initialLargeLens: _largeLens,
+          backBytes: view.backBytes,
+          frontBytes: view.frontBytes,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final detail = ref.watch(dayDetailProvider(widget.dayFolder));
 
+    // The resolved view (null on loading/error); drives both the body and
+    // whether the fullscreen action is offered (has-photo only).
+    final view = detail.value;
+    if (view != null) {
+      _seedNote(view);
+    }
+    final hasPhoto = view != null && view.entry.state == DayState.hasPhoto;
+
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          icon: const Icon(Icons.close),
-          tooltip: l10n.dayDetailCloseLabel,
-          onPressed: () {
-            // Pop when poppable (came via push), else go home — keeps the X
-            // working whether the screen was pushed or deep-linked.
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.go('/');
-            }
-          },
+          icon: const Icon(Icons.arrow_back),
+          tooltip: l10n.dayDetailBackLabel,
+          onPressed: () => _back(context),
         ),
         title: Text(_dateHeader(widget.dayFolder)),
+        actions: [
+          // Fullscreen is only meaningful for a day that has frames to show.
+          if (hasPhoto)
+            IconButton(
+              icon: const Icon(Icons.fullscreen),
+              tooltip: l10n.dayDetailFullscreenLabel,
+              onPressed: () => unawaited(_openFullscreen(view)),
+            ),
+        ],
       ),
       body: detail.when(
         // Neutral centered progress while the day resolves — no alarm surface.
@@ -178,10 +235,7 @@ class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
         // An unexpected read error still renders neutrally, not as an alarm:
         // fall through to the no-photo panel so the note editor stays usable.
         error: (_, _) => _body(context, l10n, view: null),
-        data: (view) {
-          _seedNote(view);
-          return _body(context, l10n, view: view);
-        },
+        data: (data) => _body(context, l10n, view: data),
       ),
     );
   }
@@ -246,6 +300,83 @@ class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
   String _dateHeader(String dayFolder) => dayFolder;
 }
 
+/// The immersive fullscreen photo view pushed from the day-detail app bar's
+/// fullscreen button (has-photo days only).
+///
+/// Fills the screen on a black surface with the same picture-in-picture
+/// flip-card — tap the large frame to toggle the inset, tap the inset to swap
+/// which lens is large — so the fullscreen view behaves like the inline card,
+/// just edge-to-edge. It owns its own large-lens / inset state (seeded from the
+/// caller's [initialLargeLens]) so toggling here does not disturb the inline
+/// card behind it. A single close (X) affordance sits in the top-right; tapping
+/// it pops back to the detail screen.
+class _FullscreenPhotoView extends StatefulWidget {
+  const _FullscreenPhotoView({
+    required this.initialLargeLens,
+    required this.backBytes,
+    required this.frontBytes,
+  });
+
+  /// Which lens is large when the fullscreen view opens (the inline card's
+  /// current large lens, so it opens on what the user was already viewing).
+  final CameraLens initialLargeLens;
+
+  /// The back/front lens frame bytes (null shows the neutral placeholder).
+  final Uint8List? backBytes;
+  final Uint8List? frontBytes;
+
+  @override
+  State<_FullscreenPhotoView> createState() => _FullscreenPhotoViewState();
+}
+
+class _FullscreenPhotoViewState extends State<_FullscreenPhotoView> {
+  late CameraLens _largeLens = widget.initialLargeLens;
+  bool _insetVisible = true;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: SafeArea(
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: _FlipCard(
+                largeLens: _largeLens,
+                insetVisible: _insetVisible,
+                backBytes: widget.backBytes,
+                frontBytes: widget.frontBytes,
+                onTapLarge: () =>
+                    setState(() => _insetVisible = !_insetVisible),
+                onTapInset: () => setState(
+                  () => _largeLens = _largeLens == CameraLens.back
+                      ? CameraLens.front
+                      : CameraLens.back,
+                ),
+              ),
+            ),
+            // The fullscreen close (X) lives in the top-right per the UAT
+            // request, distinct from the detail screen's top-left back arrow.
+            Positioned(
+              top: AppPrimitives.space2,
+              right: AppPrimitives.space2,
+              child: Material(
+                type: MaterialType.transparency,
+                child: IconButton(
+                  icon: const Icon(Icons.close, color: Colors.white),
+                  tooltip: l10n.dayDetailCloseLabel,
+                  onPressed: () => Navigator.of(context).pop(),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// The picture-in-picture flip-card: a large frame filling the region with the
 /// other lens's frame as a small tappable inset.
 ///
@@ -287,11 +418,21 @@ class _FlipCard extends StatelessWidget {
         final insetHeight = constraints.maxHeight / 3;
         return Stack(
           children: [
-            // Large frame fills the region; a tap toggles the inset.
+            // Large frame fills the region; a tap toggles the inset. An
+            // AnimatedSwitcher keyed by the large lens cross-fades the frame
+            // when the user swaps which lens is large, so the swap is a smooth
+            // dissolve rather than an instant cut.
             Positioned.fill(
               child: GestureDetector(
                 onTap: onTapLarge,
-                child: _Frame(bytes: largeBytes, radius: AppPrimitives.radiusM),
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 250),
+                  child: _Frame(
+                    key: ValueKey(largeLens),
+                    bytes: largeBytes,
+                    radius: AppPrimitives.radiusM,
+                  ),
+                ),
               ),
             ),
             // PiP inset (~1/3 size) for the other lens; a tap swaps lenses.
@@ -329,7 +470,12 @@ class _FlipCard extends StatelessWidget {
 /// [_FramePlaceholder] when [bytes] is null (missing/unreadable). An optional
 /// [overlay] (the inset's flip glyph) is stacked centered over the image.
 class _Frame extends StatelessWidget {
-  const _Frame({required this.bytes, required this.radius, this.overlay});
+  const _Frame({
+    required this.bytes,
+    required this.radius,
+    this.overlay,
+    super.key,
+  });
 
   final Uint8List? bytes;
   final double radius;
@@ -417,10 +563,17 @@ class _NoPhotoPanel extends StatelessWidget {
 }
 
 /// The note editor shared across has-photo and no-photo days: a multi-line
-/// [TextField] seeded from the day's note with a save affordance, plus a
-/// neutral status line that reflects [saveState] (a `dayDetailNoteSavedLabel`
-/// confirmation or a neutral `dayDetailNoteSaveFailedLabel` banner in the
-/// [ZackColors.missed] tone — never alarm red, R010).
+/// [TextField] seeded from the day's note with a save affordance that doubles
+/// as the success surface.
+///
+/// On a successful write the save button itself transforms — for ~2s it shows a
+/// check glyph and the `dayDetailNoteSavedLabel` text (and is disabled) before
+/// reverting to the normal `dayDetailSaveNoteLabel`, so the confirmation lives
+/// in the button rather than as a separate status line. A failed write keeps
+/// the neutral `dayDetailNoteSaveFailedLabel` banner in the [ZackColors.missed]
+/// tone below the button — never alarm red (R010). The transform is wrapped in
+/// an [AnimatedSwitcher] so the saved/normal swap cross-fades rather than
+/// jumping.
 class _NoteEditor extends StatelessWidget {
   const _NoteEditor({
     required this.controller,
@@ -436,6 +589,12 @@ class _NoteEditor extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final zack = Theme.of(context).extension<ZackColors>()!;
+
+    final saved = saveState == _SaveState.saved;
+    // While saved (or saving) the button is inert: a fresh tap is meaningless
+    // mid-write, and the saved window is a confirmation, not a re-save target.
+    final onPressed =
+        saveState == _SaveState.saving || saved ? null : onSave;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -453,21 +612,31 @@ class _NoteEditor extends StatelessWidget {
         Align(
           alignment: Alignment.centerRight,
           child: ElevatedButton(
-            onPressed: saveState == _SaveState.saving ? null : onSave,
-            child: Text(l10n.dayDetailSaveNoteLabel),
+            onPressed: onPressed,
+            // Cross-fade between the normal label and the saved-check state so
+            // the in-button confirmation transition is smooth, not a jump.
+            child: AnimatedSwitcher(
+              duration: const Duration(milliseconds: 200),
+              child: saved
+                  ? Row(
+                      key: const ValueKey('saved'),
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.check, size: 18),
+                        const SizedBox(width: AppPrimitives.space2),
+                        Text(l10n.dayDetailNoteSavedLabel),
+                      ],
+                    )
+                  : Text(
+                      l10n.dayDetailSaveNoteLabel,
+                      key: const ValueKey('save'),
+                    ),
+            ),
           ),
         ),
-        // Neutral status line: a calm confirmation or a calm save-failed
-        // banner, both in the missed tone. Idle/saving show nothing.
-        if (saveState == _SaveState.saved)
-          Padding(
-            padding: const EdgeInsets.only(top: AppPrimitives.space2),
-            child: Text(
-              l10n.dayDetailNoteSavedLabel,
-              style: TextStyle(color: zack.missed),
-            ),
-          )
-        else if (saveState == _SaveState.failed)
+        // A failed write keeps the calm save-failed banner in the missed tone.
+        // Idle / saving / saved show nothing here (saved lives in the button).
+        if (saveState == _SaveState.failed)
           Padding(
             padding: const EdgeInsets.only(top: AppPrimitives.space2),
             child: Row(

@@ -36,11 +36,14 @@ class MonthGrid extends StatelessWidget {
   /// Resolved `day-of-month -> DayState` for the populated days of [month].
   final Map<int, DayState> days;
 
-  /// Invoked with the day-of-month when a populated cell (a day present in
-  /// [days]) is tapped, so the screen can route to that day's detail view. Null
-  /// when the grid is non-interactive (e.g. the pure widget test). Kept here
-  /// rather than inside [DayCell] so the cell stays a pure render function and
-  /// the navigation seam lives one layer up.
+  /// Invoked with the day-of-month when any day cell is tapped, so the screen
+  /// can route to that day's detail view. Every day is tappable — including a
+  /// day with no folder yet — because the detail screen renders a non-existent
+  /// or no-photo day neutrally and still accepts an editable note (the diary
+  /// lets the user annotate any day, not only days that already have a photo).
+  /// Null when the grid is non-interactive (e.g. the pure widget test). Kept
+  /// here rather than inside [DayCell] so the cell stays a pure render function
+  /// and the navigation seam lives one layer up.
   final void Function(int day)? onDaySelected;
 
   /// The YYYY-MM-DD day-folder name for [day] within [month] — the zero-padded
@@ -83,13 +86,15 @@ class MonthGrid extends StatelessWidget {
     final slots = <Widget>[
       for (var i = 0; i < leadingBlanks; i++) const SizedBox.shrink(),
       for (var day = 1; day <= daysInMonth; day++)
-        if (days[day] != null && onDaySelected != null)
-          // A populated cell is tappable: wrap the pure DayCell in a tap target
-          // that routes to the day's detail view. DayCell itself stays pure —
-          // the navigation seam lives here, not in the cell. The reconstructed
-          // YYYY-MM-DD folder is threaded in so a has-photo cell can key its
-          // thumbnail (the same zero-padded shape calendar_screen uses); only a
-          // string is computed here — no SAF in the grid.
+        if (onDaySelected != null)
+          // Every day is tappable: wrap the pure DayCell in a tap target that
+          // routes to the day's detail view — a has-photo day opens its frames,
+          // a no-photo/empty day opens the neutral panel where a note can still
+          // be written. DayCell itself stays pure; the navigation seam lives
+          // here, not in the cell. The reconstructed YYYY-MM-DD folder is
+          // threaded in so a has-photo cell can key its thumbnail (the same
+          // zero-padded shape calendar_screen uses); only a string is computed
+          // here — no SAF in the grid.
           GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () => onDaySelected(day),

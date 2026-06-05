@@ -152,7 +152,15 @@
   },
   "dayDetailCloseLabel": "Close",
   "@dayDetailCloseLabel": {
-    "description": "Accessibility/tooltip label for the X close button on the day-detail screen (S04) that returns to the calendar home surface."
+    "description": "Accessibility/tooltip label for the X close button on the day-detail screen (S04) that returns to the calendar home surface. Reused as the close affordance inside the fullscreen photo view."
+  },
+  "dayDetailBackLabel": "Back",
+  "@dayDetailBackLabel": {
+    "description": "Accessibility/tooltip label for the back arrow in the top-left of the day-detail screen app bar that returns to the calendar."
+  },
+  "dayDetailFullscreenLabel": "View fullscreen",
+  "@dayDetailFullscreenLabel": {
+    "description": "Accessibility/tooltip label for the fullscreen button in the top-right of the day-detail screen app bar (has-photo days), which opens the frames in an immersive fullscreen view."
   },
   "dayDetailFlipLabel": "Swap photos",
   "@dayDetailFlipLabel": {

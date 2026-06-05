@@ -308,11 +308,23 @@ abstract class AppLocalizations {
   /// **'Capture now'**
   String get calendarOpenCaptureLabel;
 
-  /// Accessibility/tooltip label for the X close button on the day-detail screen (S04) that returns to the calendar home surface.
+  /// Accessibility/tooltip label for the X close button on the day-detail screen (S04) that returns to the calendar home surface. Reused as the close affordance inside the fullscreen photo view.
   ///
   /// In en, this message translates to:
   /// **'Close'**
   String get dayDetailCloseLabel;
+
+  /// Accessibility/tooltip label for the back arrow in the top-left of the day-detail screen app bar that returns to the calendar.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get dayDetailBackLabel;
+
+  /// Accessibility/tooltip label for the fullscreen button in the top-right of the day-detail screen app bar (has-photo days), which opens the frames in an immersive fullscreen view.
+  ///
+  /// In en, this message translates to:
+  /// **'View fullscreen'**
+  String get dayDetailFullscreenLabel;
 
   /// Accessibility label for the picture-in-picture inset affordance on the day-detail flip-card (S04); tapping the inset swaps which lens's frame is shown large.
   ///

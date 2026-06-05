@@ -36,6 +36,8 @@
   "calendarDayUnknownLabel": "Eintrag nicht verfügbar",
   "calendarOpenCaptureLabel": "Spontan",
   "dayDetailCloseLabel": "Schliessen",
+  "dayDetailBackLabel": "Zurück",
+  "dayDetailFullscreenLabel": "Vollbild anzeigen",
   "dayDetailFlipLabel": "Fotos tauschen",
   "dayDetailNoteHint": "Notiz hinzufügen",
   "dayDetailSaveNoteLabel": "Notiz speichern",

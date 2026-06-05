@@ -15,10 +15,12 @@ import 'package:zack/l10n/gen/app_localizations.dart';
 /// `entryReaderProvider` under the VM, with horizontal swipe paging between
 /// months (the slice goal).
 ///
-/// Owns a bounded [PageView]: page 0 is the current month and each page back is
-/// one earlier month (older months to the left as the user swipes back, future
-/// paging stops at the current month so the diary never pages into empty
-/// future). The [AppBar] shows the boot-proof
+/// Owns a bounded reversed [PageView]: page 0 is the current month and each
+/// page back is one earlier month. The view is `reverse:true`, so the user
+/// swipes RIGHT to reach an earlier month (the natural calendar gesture) and
+/// LEFT to return toward the current month; future paging stops at the current
+/// month so the diary never pages into the empty future. The [AppBar] shows the
+/// boot-proof
 /// [AppLocalizations.calendarScreenTitle] plus the currently-paged month label
 /// (`intl` [DateFormat.yMMMM]) and a capture affordance
 /// ([AppLocalizations.calendarOpenCaptureLabel]) that `go()`s to `/capture`,
@@ -104,6 +106,13 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       body: PageView.builder(
         controller: _controller,
         itemCount: _monthSpan,
+        // reverse:true flips the swipe gesture to the natural calendar
+        // direction — swipe RIGHT (drag toward +x) steps to the previous
+        // (older) month, swipe LEFT toward the current month — while page 0
+        // stays the current month and higher pages stay older months, so the
+        // "never page into the empty future" bound is untouched (only the
+        // gesture is reversed, not the month math).
+        reverse: true,
         onPageChanged: (index) =>
             setState(() => _visibleMonth = _monthForPage(index)),
         itemBuilder: (context, index) {

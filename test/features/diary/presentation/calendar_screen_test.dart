@@ -6,11 +6,13 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:zack/core/theme/app_theme.dart';
 import 'package:zack/features/capture/domain/camera_lens.dart';
 import 'package:zack/features/capture/domain/capture_record.dart';
 import 'package:zack/features/diary/presentation/calendar_screen.dart';
 import 'package:zack/features/diary/presentation/day_cell.dart';
+import 'package:zack/features/diary/presentation/day_detail_screen.dart';
 import 'package:zack/features/storage/data/entry_reader_provider.dart';
 import 'package:zack/features/storage/domain/entry_json.dart';
 import 'package:zack/l10n/gen/app_localizations.dart';
@@ -209,7 +211,7 @@ void main() {
       expect(find.byType(DayCell), findsNWidgets(daysInMonth));
     });
 
-    testWidgets('horizontal swipe pages to the adjacent (previous) month (en)',
+    testWidgets('swiping right pages to the adjacent (previous) month (en)',
         (tester) async {
       await pumpCalendarScreen(
         tester,
@@ -235,9 +237,10 @@ void main() {
         findsOneWidget,
       );
 
-      // Swipe left (drag toward negative x) advances the PageView one page,
-      // which steps one month into the past.
-      await tester.drag(find.byType(PageView), const Offset(-400, 0));
+      // Swipe right (fling toward positive x). With the PageView reversed, a
+      // rightward fling advances to the next page, which steps one month into
+      // the past — the natural calendar gesture.
+      await tester.fling(find.byType(PageView), const Offset(400, 0), 1000);
       await tester.pumpAndSettle();
 
       expect(
@@ -268,6 +271,84 @@ void main() {
         find.bySemanticsLabel(l10n.calendarDayUnansweredLabel),
         findsOneWidget,
       );
+    });
+  });
+
+  group('routing — every day cell opens the detail screen', () {
+    final now = DateTime.now();
+    final thisMonth = DateTime(now.year, now.month);
+
+    /// Pumps the calendar at `/` over [reader] with a `/day/:dayFolder` route,
+    /// so a cell tap can be asserted to land on [DayDetailScreen].
+    Future<void> pumpRouted(
+      WidgetTester tester, {
+      required FakeEntryReader reader,
+    }) async {
+      final router = GoRouter(
+        initialLocation: '/',
+        routes: [
+          GoRoute(path: '/', builder: (_, _) => const CalendarScreen()),
+          GoRoute(
+            path: '/day/:dayFolder',
+            builder: (context, state) =>
+                DayDetailScreen(dayFolder: state.pathParameters['dayFolder']!),
+          ),
+        ],
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [entryReaderProvider.overrideWithValue(reader)],
+          child: MaterialApp.router(
+            locale: const Locale('en'),
+            theme: AppTheme.light,
+            darkTheme: AppTheme.dark,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('tapping a no-photo day routes to its detail screen (en)',
+        (tester) async {
+      // A no-photo day IS listed (has a folder), so it lands in the month map
+      // as DayState.noPhoto. It must be openable so the user can add a note.
+      final folder = _folder(thisMonth, 10);
+      final reader = FakeEntryReader({
+        folder: fakeNoPhotoDay(
+          DateTime.utc(thisMonth.year, thisMonth.month, 10),
+        ),
+      });
+
+      await pumpRouted(tester, reader: reader);
+
+      final context = tester.element(find.byType(CalendarScreen));
+      final l10n = AppLocalizations.of(context);
+      await tester.tap(find.bySemanticsLabel(l10n.calendarDayNoPhotoLabel));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DayDetailScreen), findsOneWidget);
+      expect(find.text(folder), findsOneWidget);
+    });
+
+    testWidgets('tapping an empty (no-folder) day routes to its detail (en)',
+        (tester) async {
+      // An empty day has no folder at all — absent from the month map, rendered
+      // as the bare empty cell. It must still be openable so the user can write
+      // a note on a day that has no capture yet.
+      final reader = FakeEntryReader(const {});
+
+      await pumpRouted(tester, reader: reader);
+
+      // Tap day 14 by its bare number text (an empty cell has no Semantics
+      // label, only the day number).
+      await tester.tap(find.text('14'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(DayDetailScreen), findsOneWidget);
+      expect(find.text(_folder(thisMonth, 14)), findsOneWidget);
     });
   });
 }

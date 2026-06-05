@@ -130,6 +130,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get dayDetailCloseLabel => 'Schliessen';
 
   @override
+  String get dayDetailBackLabel => 'Zurück';
+
+  @override
+  String get dayDetailFullscreenLabel => 'Vollbild anzeigen';
+
+  @override
   String get dayDetailFlipLabel => 'Fotos tauschen';
 
   @override

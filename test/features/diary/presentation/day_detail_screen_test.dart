@@ -130,8 +130,12 @@ void main() {
 
       // Both lenses' seeded bytes are on screen: the large frame and the inset.
       expect(find.byType(Image), findsNWidgets(2));
-      // The close affordance is present.
-      expect(find.byIcon(Icons.close), findsOneWidget);
+      // The back affordance (top-left arrow) is present; the X now lives only
+      // inside the fullscreen view.
+      expect(find.byIcon(Icons.arrow_back), findsOneWidget);
+      expect(find.byIcon(Icons.close), findsNothing);
+      // The fullscreen affordance (top-right) is offered for a has-photo day.
+      expect(find.byIcon(Icons.fullscreen), findsOneWidget);
       // The date header carries the folder string.
       expect(find.text(folder), findsOneWidget);
     });
@@ -197,6 +201,32 @@ void main() {
       expect(largeBytesNow(), _frontBytes);
     });
 
+    testWidgets('the fullscreen button opens an immersive view with an X close',
+        (tester) async {
+      await pumpDayDetail(
+        tester,
+        locale: const Locale('en'),
+        reader: reader,
+        dayFolder: folder,
+      );
+
+      // Open fullscreen from the top-right app-bar button.
+      await tester.tap(find.byIcon(Icons.fullscreen));
+      await tester.pumpAndSettle();
+
+      // The fullscreen view shows both frames and a top-right close (X). The
+      // back arrow belongs to the detail app bar, which is now covered.
+      expect(find.byType(Image), findsNWidgets(2));
+      expect(find.byIcon(Icons.close), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_back), findsNothing);
+
+      // Tapping the X pops back to the detail screen.
+      await tester.tap(find.byIcon(Icons.close));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.fullscreen), findsOneWidget);
+      expect(find.byIcon(Icons.arrow_back), findsOneWidget);
+    });
+
     testWidgets('an unseeded lens shows the missing-frame placeholder',
         (tester) async {
       // Seed only the back frame; the front reads null -> placeholder.
@@ -251,6 +281,10 @@ void main() {
       expect(find.text(l10n.dayDetailNoPhotoLabel), findsOneWidget);
       // No flip-card images on a no-photo day.
       expect(find.byType(Image), findsNothing);
+      // No fullscreen affordance on a day with no frames to show.
+      expect(find.byIcon(Icons.fullscreen), findsNothing);
+      // The back arrow is still present so the user can return to the calendar.
+      expect(find.byIcon(Icons.arrow_back), findsOneWidget);
       // The note editor is still present.
       expect(find.byType(TextField), findsOneWidget);
     });
@@ -281,6 +315,82 @@ void main() {
       // The seam observed the write: re-reading the day carries the note.
       final entry = await reader.readEntryForDay(folder);
       expect(entryJsonNote(entry.entry!), 'a quiet day');
+    });
+
+    testWidgets(
+        'the save button shows a check for 2s then reverts to the save label',
+        (tester) async {
+      final reader = FakeEntryReader({
+        folder: fakeNoPhotoDay(DateTime.utc(2026, 6, 8)),
+      });
+
+      await pumpDayDetail(
+        tester,
+        locale: const Locale('en'),
+        reader: reader,
+        dayFolder: folder,
+      );
+
+      final context = tester.element(find.byType(DayDetailScreen));
+      final l10n = AppLocalizations.of(context);
+
+      // Before saving: the button shows the normal save label, no check glyph.
+      expect(find.text(l10n.dayDetailSaveNoteLabel), findsOneWidget);
+      expect(find.byIcon(Icons.check), findsNothing);
+
+      await tester.enterText(find.byType(TextField), 'a quiet day');
+      await tester.tap(find.text(l10n.dayDetailSaveNoteLabel));
+      // Pump the write + the cross-fade (but NOT the 2s revert timer).
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      // The button transformed into the check + "saved" confirmation, and the
+      // normal save label is gone while the confirmation is showing.
+      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(find.text(l10n.dayDetailNoteSavedLabel), findsOneWidget);
+      expect(find.text(l10n.dayDetailSaveNoteLabel), findsNothing);
+
+      // After the 2s confirmation window the button reverts to the save label.
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.check), findsNothing);
+      expect(find.text(l10n.dayDetailSaveNoteLabel), findsOneWidget);
+    });
+
+    testWidgets('the saved confirmation holds for its full 2s window',
+        (tester) async {
+      // The button stays in the saved-check state across the window and is
+      // inert while it holds (a tap mid-confirmation is meaningless), then
+      // reverts — proving the timer drives the revert, not the next frame.
+      final reader = FakeEntryReader({
+        folder: fakeNoPhotoDay(DateTime.utc(2026, 6, 8)),
+      });
+
+      await pumpDayDetail(
+        tester,
+        locale: const Locale('en'),
+        reader: reader,
+        dayFolder: folder,
+      );
+
+      final context = tester.element(find.byType(DayDetailScreen));
+      final l10n = AppLocalizations.of(context);
+
+      await tester.enterText(find.byType(TextField), 'first');
+      await tester.tap(find.text(l10n.dayDetailSaveNoteLabel));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byIcon(Icons.check), findsOneWidget);
+
+      // Still holding 1.5s in (inside the 2s window).
+      await tester.pump(const Duration(milliseconds: 1500));
+      expect(find.byIcon(Icons.check), findsOneWidget);
+
+      // Past 2s total it reverts cleanly to the normal save affordance.
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pumpAndSettle();
+      expect(find.byIcon(Icons.check), findsNothing);
+      expect(find.text(l10n.dayDetailSaveNoteLabel), findsOneWidget);
     });
 
     testWidgets('a forced write failure shows the neutral save-failed banner',
