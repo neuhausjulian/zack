@@ -57,6 +57,9 @@ void main() {
   // plugins from these subtrees is a seam violation.
   const pluginFreeSubtrees = <String>[
     'lib/features/capture/',
+    // S03: the calendar/detail diary UI reads day-states only through the
+    // entryReaderProvider seam, never the SAF/prefs plugins directly.
+    'lib/features/diary/presentation/',
     'lib/features/storage/domain/',
     'lib/features/scheduling/domain/',
     'lib/features/notifications/domain/',

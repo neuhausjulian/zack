@@ -9,10 +9,12 @@ import 'package:zack/core/routing/app_router.dart';
 import 'package:zack/features/capture/presentation/capture_controller.dart';
 import 'package:zack/features/capture/presentation/capture_screen.dart';
 import 'package:zack/features/onboarding/data/onboarding_store_provider.dart';
+import 'package:zack/features/storage/data/entry_reader_provider.dart';
 import 'package:zack/l10n/gen/app_localizations.dart';
 
 import 'features/capture/data/fake_camera_platform.dart';
 import 'features/onboarding/data/fake_onboarding_store.dart';
+import 'features/storage/data/fake_entry_reader.dart';
 
 /// Integration leg of the S02 proof: boots the FULL assembled app
 /// (`ProviderScope` + [ZackApp] + go_router + theme + gen-l10n) and drives
@@ -56,10 +58,15 @@ Future<BuildContext> bootAndNavigateToCapture(
     ProviderScope(
       overrides: [
         cameraPlatformProvider.overrideWithValue(fake),
-        // Boot as a completed install — the realistic post-onboarding state
-        // and the only one where `/` lands on capture; a fresh install is
-        // redirected to onboarding by the T03 gate. This keeps the route proof
-        // asserting the capture path it targets.
+        // The completed-install boot lands on the calendar at `/` before we
+        // navigate to `/capture`; the calendar reads through this seam, so an
+        // empty fake keeps SAF/hardware out of the VM during that first frame.
+        entryReaderProvider.overrideWithValue(
+          FakeEntryReader(const <String, Map<String, dynamic>>{}),
+        ),
+        // Boot as a completed install — the realistic post-onboarding state.
+        // A fresh install is redirected to onboarding by the first-run gate;
+        // this keeps the route proof asserting the capture path it targets.
         onboardingStoreProvider
             .overrideWithValue(FakeOnboardingStore(completed: true)),
       ],
