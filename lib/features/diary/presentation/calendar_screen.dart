@@ -75,6 +75,15 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   DateTime _monthForPage(int index) =>
       DateTime(_anchorMonth.year, _anchorMonth.month - index);
 
+  /// The YYYY-MM-DD day-folder name for [day] within [month] — the zero-padded
+  /// shape the EntryReader seam keys days by, reconstructed from the calendar's
+  /// (month, day) so a tapped cell routes to the right `/day/<folder>`.
+  static String _dayFolder(DateTime month, int day) {
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${month.year.toString().padLeft(4, '0')}-${two(month.month)}-'
+        '${two(day)}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -106,7 +115,15 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
           final days = monthState.value ?? const <int, DayState>{};
           return Padding(
             padding: const EdgeInsets.all(8),
-            child: MonthGrid(month: month, days: days),
+            child: MonthGrid(
+              month: month,
+              days: days,
+              // Tapping a populated day routes to its detail view, keyed by the
+              // reconstructed YYYY-MM-DD folder (the same zero-padded shape the
+              // reader/seam uses).
+              onDaySelected: (day) =>
+                  context.go('/day/${_dayFolder(month, day)}'),
+            ),
           );
         },
       ),

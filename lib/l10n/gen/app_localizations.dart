@@ -307,6 +307,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Capture now'**
   String get calendarOpenCaptureLabel;
+
+  /// Accessibility/tooltip label for the X close button on the day-detail screen (S04) that returns to the calendar home surface.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get dayDetailCloseLabel;
+
+  /// Accessibility label for the picture-in-picture inset affordance on the day-detail flip-card (S04); tapping the inset swaps which lens's frame is shown large.
+  ///
+  /// In en, this message translates to:
+  /// **'Swap photos'**
+  String get dayDetailFlipLabel;
+
+  /// Hint text shown in the empty note editor TextField on the day-detail screen (S04), inviting the user to add a free-text note for the day.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a note'**
+  String get dayDetailNoteHint;
+
+  /// Label for the button that saves the edited note back through the EntryReader write seam on the day-detail screen (S04).
+  ///
+  /// In en, this message translates to:
+  /// **'Save note'**
+  String get dayDetailSaveNoteLabel;
+
+  /// Neutral confirmation shown after a note is successfully written back through the seam on the day-detail screen (S04).
+  ///
+  /// In en, this message translates to:
+  /// **'Note saved'**
+  String get dayDetailNoteSavedLabel;
+
+  /// Neutral, recoverable state shown when writing the note back through the seam failed on the day-detail screen (S04). Must stay neutral (R010 treatment, ZackColors.missed tone), never alarm-styled or red — mirrors captureStorageWriteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the note. Try again.'**
+  String get dayDetailNoteSaveFailedLabel;
+
+  /// Neutral panel message shown on the day-detail screen (S04) when the day has no photo (no-photo / unanswered / unknown state); the note editor stays available below it. Never a failure or blame state.
+  ///
+  /// In en, this message translates to:
+  /// **'No photo for this day'**
+  String get dayDetailNoPhotoLabel;
+
+  /// Neutral Semantics label for the missing-frame placeholder shown on the day-detail flip-card (S04) when a lens's frame bytes are null (missing/unreadable). Never alarm-styled — a missing frame is rendered as a calm placeholder, not an error.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo unavailable'**
+  String get dayDetailMissingFrameLabel;
 }
 
 class _AppLocalizationsDelegate

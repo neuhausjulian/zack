@@ -149,5 +149,37 @@
   "calendarOpenCaptureLabel": "Capture now",
   "@calendarOpenCaptureLabel": {
     "description": "Label for the capture affordance on the calendar app bar that keeps /capture reachable from the home surface (S03 boot reachability). Mirrors the captureSpontan wording but kept as a distinct key so the calendar affordance can diverge from the shutter button independently."
+  },
+  "dayDetailCloseLabel": "Close",
+  "@dayDetailCloseLabel": {
+    "description": "Accessibility/tooltip label for the X close button on the day-detail screen (S04) that returns to the calendar home surface."
+  },
+  "dayDetailFlipLabel": "Swap photos",
+  "@dayDetailFlipLabel": {
+    "description": "Accessibility label for the picture-in-picture inset affordance on the day-detail flip-card (S04); tapping the inset swaps which lens's frame is shown large."
+  },
+  "dayDetailNoteHint": "Add a note",
+  "@dayDetailNoteHint": {
+    "description": "Hint text shown in the empty note editor TextField on the day-detail screen (S04), inviting the user to add a free-text note for the day."
+  },
+  "dayDetailSaveNoteLabel": "Save note",
+  "@dayDetailSaveNoteLabel": {
+    "description": "Label for the button that saves the edited note back through the EntryReader write seam on the day-detail screen (S04)."
+  },
+  "dayDetailNoteSavedLabel": "Note saved",
+  "@dayDetailNoteSavedLabel": {
+    "description": "Neutral confirmation shown after a note is successfully written back through the seam on the day-detail screen (S04)."
+  },
+  "dayDetailNoteSaveFailedLabel": "Could not save the note. Try again.",
+  "@dayDetailNoteSaveFailedLabel": {
+    "description": "Neutral, recoverable state shown when writing the note back through the seam failed on the day-detail screen (S04). Must stay neutral (R010 treatment, ZackColors.missed tone), never alarm-styled or red — mirrors captureStorageWriteFailed."
+  },
+  "dayDetailNoPhotoLabel": "No photo for this day",
+  "@dayDetailNoPhotoLabel": {
+    "description": "Neutral panel message shown on the day-detail screen (S04) when the day has no photo (no-photo / unanswered / unknown state); the note editor stays available below it. Never a failure or blame state."
+  },
+  "dayDetailMissingFrameLabel": "Photo unavailable",
+  "@dayDetailMissingFrameLabel": {
+    "description": "Neutral Semantics label for the missing-frame placeholder shown on the day-detail flip-card (S04) when a lens's frame bytes are null (missing/unreadable). Never alarm-styled — a missing frame is rendered as a calm placeholder, not an error."
   }
 }

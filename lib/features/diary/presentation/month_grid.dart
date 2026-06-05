@@ -23,13 +23,25 @@ import 'package:zack/features/storage/domain/entry_reader.dart';
 /// function of (month, map) that the widget test can pump directly.
 class MonthGrid extends StatelessWidget {
   /// Creates the grid for [month] painting each day from [days].
-  const MonthGrid({required this.month, required this.days, super.key});
+  const MonthGrid({
+    required this.month,
+    required this.days,
+    this.onDaySelected,
+    super.key,
+  });
 
   /// Any instant within the month to render; only year and month are used.
   final DateTime month;
 
   /// Resolved `day-of-month -> DayState` for the populated days of [month].
   final Map<int, DayState> days;
+
+  /// Invoked with the day-of-month when a populated cell (a day present in
+  /// [days]) is tapped, so the screen can route to that day's detail view. Null
+  /// when the grid is non-interactive (e.g. the pure widget test). Kept here
+  /// rather than inside [DayCell] so the cell stays a pure render function and
+  /// the navigation seam lives one layer up.
+  final void Function(int day)? onDaySelected;
 
   @override
   Widget build(BuildContext context) {
@@ -57,10 +69,21 @@ class MonthGrid extends StatelessWidget {
 
     // Leading blanks to offset the 1st, then one DayCell per day-of-month,
     // padded to a whole number of 7-column weeks so the final row is complete.
+    final onDaySelected = this.onDaySelected;
     final slots = <Widget>[
       for (var i = 0; i < leadingBlanks; i++) const SizedBox.shrink(),
       for (var day = 1; day <= daysInMonth; day++)
-        DayCell(day: day, state: days[day]),
+        if (days[day] != null && onDaySelected != null)
+          // A populated cell is tappable: wrap the pure DayCell in a tap target
+          // that routes to the day's detail view. DayCell itself stays pure —
+          // the navigation seam lives here, not in the cell.
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => onDaySelected(day),
+            child: DayCell(day: day, state: days[day]),
+          )
+        else
+          DayCell(day: day, state: days[day]),
     ];
     while (slots.length % 7 != 0) {
       slots.add(const SizedBox.shrink());

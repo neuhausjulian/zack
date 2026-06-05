@@ -34,5 +34,13 @@
   "calendarDayNoPhotoLabel": "Kein Foto",
   "calendarDayUnansweredLabel": "Kein Eintrag",
   "calendarDayUnknownLabel": "Eintrag nicht verfügbar",
-  "calendarOpenCaptureLabel": "Spontan"
+  "calendarOpenCaptureLabel": "Spontan",
+  "dayDetailCloseLabel": "Schliessen",
+  "dayDetailFlipLabel": "Fotos tauschen",
+  "dayDetailNoteHint": "Notiz hinzufügen",
+  "dayDetailSaveNoteLabel": "Notiz speichern",
+  "dayDetailNoteSavedLabel": "Notiz gespeichert",
+  "dayDetailNoteSaveFailedLabel": "Notiz konnte nicht gespeichert werden. Erneut versuchen.",
+  "dayDetailNoPhotoLabel": "Kein Foto für diesen Tag",
+  "dayDetailMissingFrameLabel": "Foto nicht verfügbar"
 }

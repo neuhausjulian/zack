@@ -125,4 +125,29 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get calendarOpenCaptureLabel => 'Spontan';
+
+  @override
+  String get dayDetailCloseLabel => 'Schliessen';
+
+  @override
+  String get dayDetailFlipLabel => 'Fotos tauschen';
+
+  @override
+  String get dayDetailNoteHint => 'Notiz hinzufügen';
+
+  @override
+  String get dayDetailSaveNoteLabel => 'Notiz speichern';
+
+  @override
+  String get dayDetailNoteSavedLabel => 'Notiz gespeichert';
+
+  @override
+  String get dayDetailNoteSaveFailedLabel =>
+      'Notiz konnte nicht gespeichert werden. Erneut versuchen.';
+
+  @override
+  String get dayDetailNoPhotoLabel => 'Kein Foto für diesen Tag';
+
+  @override
+  String get dayDetailMissingFrameLabel => 'Foto nicht verfügbar';
 }

@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:zack/features/capture/presentation/capture_screen.dart';
 import 'package:zack/features/diary/presentation/calendar_screen.dart';
+import 'package:zack/features/diary/presentation/day_detail_screen.dart';
 import 'package:zack/features/onboarding/data/onboarding_store_provider.dart';
 import 'package:zack/features/onboarding/presentation/onboarding_screen.dart';
 
@@ -66,6 +67,11 @@ GoRouter appRouter(Ref ref) {
       GoRoute(
         path: '/capture',
         builder: (context, state) => const CaptureScreen(),
+      ),
+      GoRoute(
+        path: '/day/:dayFolder',
+        builder: (context, state) =>
+            DayDetailScreen(dayFolder: state.pathParameters['dayFolder']!),
       ),
       GoRoute(
         path: '/onboarding',

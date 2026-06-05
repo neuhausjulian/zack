@@ -125,4 +125,29 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get calendarOpenCaptureLabel => 'Capture now';
+
+  @override
+  String get dayDetailCloseLabel => 'Close';
+
+  @override
+  String get dayDetailFlipLabel => 'Swap photos';
+
+  @override
+  String get dayDetailNoteHint => 'Add a note';
+
+  @override
+  String get dayDetailSaveNoteLabel => 'Save note';
+
+  @override
+  String get dayDetailNoteSavedLabel => 'Note saved';
+
+  @override
+  String get dayDetailNoteSaveFailedLabel =>
+      'Could not save the note. Try again.';
+
+  @override
+  String get dayDetailNoPhotoLabel => 'No photo for this day';
+
+  @override
+  String get dayDetailMissingFrameLabel => 'Photo unavailable';
 }
