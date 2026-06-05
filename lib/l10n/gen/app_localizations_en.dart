@@ -146,6 +146,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get captureShutterLabel => 'Take photo';
 
   @override
+  String get captureFirstFramePipLabel => 'Captured back photo';
+
+  @override
+  String get captureReviewKeepLabel => 'Keep';
+
+  @override
+  String get captureReviewDeleteLabel => 'Delete';
+
+  @override
+  String get captureReviewRetakeLabel => 'Retake';
+
+  @override
   String get dayDetailCloseLabel => 'Close';
 
   @override

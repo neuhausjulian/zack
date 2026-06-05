@@ -11,8 +11,10 @@ import 'package:zack/features/capture/domain/missed_reason.dart';
 import 'package:zack/features/capture/domain/storage_failure_kind.dart';
 import 'package:zack/features/scheduling/data/schedule_state_store_provider.dart';
 import 'package:zack/features/scheduling/domain/punctuality.dart';
+import 'package:zack/features/storage/data/entry_reader_provider.dart';
 import 'package:zack/features/storage/data/entry_repository_provider.dart';
 import 'package:zack/features/storage/data/geo_tag_preference_store_provider.dart';
+import 'package:zack/features/storage/domain/entry_json.dart';
 import 'package:zack/features/storage/domain/entry_repository.dart';
 
 part 'capture_controller.g.dart';
@@ -86,6 +88,124 @@ class CaptureController extends _$CaptureController {
     await persistRecord(record);
   }
 
+  /// Interactive two-step shutter, step 1 (M005 UAT round 3): captures the BACK
+  /// frame, then parks in [CaptureState.awaitingSecond] holding that frame so
+  /// the screen can minimize it to a PiP corner and show the live front preview
+  /// for the second tap.
+  ///
+  /// Mirrors `captureSequential`'s permission handling: a denied/permanently-
+  /// denied back open resolves to the matching neutral [CaptureState.missed]
+  /// (R010) and parks NOT in awaitingSecond, so the flow never strands the user
+  /// half-captured.
+  Future<void> captureFirst() async {
+    final platform = ref.read(cameraPlatformProvider);
+    final startedAt = DateTime.now();
+    try {
+      final back = await _captureLens(platform, CameraLens.back, startedAt);
+      state = CaptureState.awaitingSecond(back);
+    } on CameraPermissionPermanentlyDenied {
+      state = const CaptureState.missed(
+        MissedReason.permissionPermanentlyDenied,
+      );
+    } on CameraPermissionDenied {
+      state = const CaptureState.missed(MissedReason.permissionDenied);
+    }
+  }
+
+  /// Interactive two-step shutter, step 2 (M005 UAT round 3): captures the
+  /// FRONT frame, assembles the back+front [CaptureRecord] (preserving strict
+  /// back-then-front order), and routes it through [persistRecord] so the pair
+  /// lands under review.
+  ///
+  /// A no-op unless the controller is in [CaptureState.awaitingSecond] (the
+  /// first frame must already be captured). The record's `startedAt` is taken
+  /// from the held back frame so both frames share one capture prefix on disk.
+  /// A denied front open resolves to the matching neutral missed state.
+  Future<void> captureSecond() async {
+    final current = state;
+    if (current is! CaptureAwaitingSecond) {
+      return;
+    }
+    final back = current.firstFrame;
+    final platform = ref.read(cameraPlatformProvider);
+    final startedAt = back.capturedAt;
+
+    final CaptureRecord record;
+    try {
+      final front = await _captureLens(platform, CameraLens.front, startedAt);
+      record = CaptureRecord(
+        captureId: startedAt.microsecondsSinceEpoch.toString(),
+        startedAt: startedAt,
+        frames: [back, front],
+      );
+    } on CameraPermissionPermanentlyDenied {
+      state = const CaptureState.missed(
+        MissedReason.permissionPermanentlyDenied,
+      );
+      return;
+    } on CameraPermissionDenied {
+      state = const CaptureState.missed(MissedReason.permissionDenied);
+      return;
+    }
+
+    await persistRecord(record);
+  }
+
+  /// Review action (M005 UAT round 3): KEEP the just-persisted pair. The pair
+  /// is already on disk (keep is the default), so this simply returns to
+  /// [CaptureState.idle] so the next capture can start. A no-op off review.
+  void keepReviewed() {
+    if (state is! CaptureReviewing) {
+      return;
+    }
+    state = const CaptureState.idle();
+  }
+
+  /// Review action (M005 UAT round 3): DELETE the just-persisted pair from disk
+  /// (both photos + entry.json) through the read seam's deleteEntry, then go to
+  /// [CaptureState.idle]. A no-op off review.
+  ///
+  /// Addresses the pair by its day folder ([PersistedEntry.dayFolder]) and bare
+  /// marker filename (reconstructed from the record's `startedAt`), the same
+  /// name the repository committed. A delete failure still returns to idle: the
+  /// pair stays on disk but the user is not stranded on the review surface (the
+  /// failure is logged for a future agent rather than surfaced as an alarm).
+  Future<void> deleteReviewed() async {
+    final current = state;
+    if (current is! CaptureReviewing) {
+      return;
+    }
+    await _deletePair(current.entry, current.record);
+    state = const CaptureState.idle();
+  }
+
+  /// Review action (M005 UAT round 3): RETAKE — delete the just-persisted pair
+  /// from disk (so no orphan lingers) and return to [CaptureState.idle] so the
+  /// user starts a fresh two-step capture. A no-op off review.
+  Future<void> retakeReviewed() async {
+    final current = state;
+    if (current is! CaptureReviewing) {
+      return;
+    }
+    await _deletePair(current.entry, current.record);
+    state = const CaptureState.idle();
+  }
+
+  /// Deletes the on-disk pair for [entry]/[record] through the read seam's
+  /// deleteEntry, addressed by day folder + the bare entry.json marker name.
+  /// Best-effort: a delete failure is swallowed (the review action
+  /// still completes) so the user is never stranded; the failure is left to the
+  /// adapter's diagnostics rather than surfaced as an alarm.
+  Future<void> _deletePair(PersistedEntry entry, CaptureRecord record) async {
+    final reader = ref.read(entryReaderProvider);
+    final markerName = entryJsonFileName(record.startedAt);
+    try {
+      await reader.deleteEntry(entry.dayFolder, markerName);
+    } on Object {
+      // Best-effort delete: leave the pair on disk rather than strand the user.
+    }
+  }
+
   /// Durably persists [record] through the [EntryRepository], honouring the
   /// off-by-default geo-tag preference, and maps each typed storage error to
   /// its matching neutral [CaptureState] (R010/D018).
@@ -122,7 +242,9 @@ class CaptureController extends _$CaptureController {
         geoEnabled: geoEnabled,
         punctuality: punctuality,
       );
-      state = CaptureState.persisted(entry);
+      // The pair is durably saved; land on the REVIEW surface (keep is the
+      // default) so the user can keep / delete / retake (M005 UAT round 3).
+      state = CaptureState.reviewing(entry, record);
       // Clearing the plan is the durable 'answered' signal MissedEntrySweep
       // keys off; only do it once the entry committed, and only for a capture
       // that actually answered today's plan.

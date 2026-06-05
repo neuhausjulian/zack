@@ -104,7 +104,7 @@ void main() {
 
       expect(
         container.read(captureControllerProvider),
-        isA<CapturePersisted>(),
+        isA<CaptureReviewing>(),
       );
 
       // The committed entry.json carries a filled punctuality at
@@ -151,7 +151,7 @@ void main() {
 
       expect(
         container.read(captureControllerProvider),
-        isA<CapturePersisted>(),
+        isA<CaptureReviewing>(),
       );
 
       // The committed entry.json keeps the reserved punctuality slot null.

@@ -59,11 +59,25 @@ class FakeCameraPlatform implements CameraPlatform {
 
   String _writeFrame(CameraLens lens) {
     final path = '${tempDir.path}/${lens.name}_${_fileCounter++}.jpg';
-    // A few deterministic, non-empty bytes — enough that lengthSync() > 0.
-    File(path).writeAsBytesSync(const <int>[0xFF, 0xD8, 0xFF, 0xD9]);
+    // A real, decodable 1x1 PNG (not raw stub bytes): the capture screen's
+    // review + the two-step PiP render these through Image.file, whose codec
+    // throws "Invalid image data" on non-image bytes. Valid image data keeps
+    // both the file-length proof (lengthSync() > 0) and the widget render path
+    // green. (The geo-strip path is exercised separately with geo ON in the
+    // persist tests, so a PNG here is fine.)
+    File(path).writeAsBytesSync(_onePixelPng);
     return path;
   }
 }
+
+/// A minimal valid 1x1 PNG, used by the fake camera so written frames decode
+/// through Image.file in widget tests.
+final List<int> _onePixelPng = <int>[
+  137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, //
+  0, 0, 0, 1, 8, 2, 0, 0, 0, 144, 119, 83, 222, 0, 0, 0, 12, 73, 68, 65, //
+  84, 120, 156, 99, 56, 161, 161, 1, 0, 2, 212, 1, 25, 5, 80, 143, 164, //
+  0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+];
 
 /// The session a non-denying [FakeCameraPlatform] hands back from `open`.
 class _FakeCameraSession implements CameraSession {

@@ -10,11 +10,14 @@ import 'package:zack/features/capture/domain/capture_state.dart';
 import 'package:zack/features/capture/presentation/capture_controller.dart';
 import 'package:zack/features/capture/presentation/capture_screen.dart';
 import 'package:zack/features/scheduling/data/schedule_state_store_provider.dart';
+import 'package:zack/features/storage/data/entry_reader_provider.dart';
 import 'package:zack/features/storage/data/entry_repository_provider.dart';
 import 'package:zack/features/storage/data/geo_tag_preference_store_provider.dart';
+import 'package:zack/features/storage/domain/entry_reader.dart';
 import 'package:zack/l10n/gen/app_localizations.dart';
 
 import '../../scheduling/data/fake_schedule_state_store.dart';
+import '../../storage/data/fake_entry_reader.dart';
 import '../../storage/data/fake_entry_repository.dart';
 import '../../storage/data/fake_geo_tag_preference_store.dart';
 import '../data/fake_camera_platform.dart';
@@ -41,6 +44,7 @@ Future<void> pumpCaptureScreen(
   FakeEntryRepository? entryRepository,
   FakeGeoTagPreferenceStore? geoStore,
   FakeScheduleStateStore? scheduleStore,
+  EntryReader? entryReader,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
@@ -50,6 +54,8 @@ Future<void> pumpCaptureScreen(
           entryRepositoryProvider.overrideWithValue(entryRepository),
         if (geoStore != null)
           geoTagPreferenceStoreProvider.overrideWithValue(geoStore),
+        if (entryReader != null)
+          entryReaderProvider.overrideWithValue(entryReader),
         if (entryRepository != null)
           scheduleStateStoreProvider
               .overrideWithValue(scheduleStore ?? FakeScheduleStateStore()),
@@ -105,71 +111,45 @@ void main() {
     });
 
     testWidgets(
-        'tapping Spontan routes the capture through persist to the saved '
-        'confirmation (no alarm-red), unfiltered (FR-11)', (tester) async {
+        'the first shutter tap captures back and parks awaiting the second, '
+        'showing the captured back frame in a PiP corner (en)', (tester) async {
       final fake = FakeCameraPlatform();
       addTearDown(() => fake.tempDir.deleteSync(recursive: true));
-      final repo = FakeEntryRepository();
-      addTearDown(() => repo.tree.deleteSync(recursive: true));
 
-      // Geo ON so the strip path is skipped: the camera fake writes a tiny
-      // non-JPEG stub that the geo-off strip would (correctly) reject. T03
-      // routes captureSequential straight into persist, so the screen now ends
-      // on the saved confirmation rather than the (now-unreachable via this
-      // flow) result view.
-      await pumpCaptureScreen(
-        tester,
-        locale: const Locale('en'),
-        fake: fake,
-        entryRepository: repo,
-        geoStore: FakeGeoTagPreferenceStore(enabled: true),
-      );
+      await pumpCaptureScreen(tester, locale: const Locale('en'), fake: fake);
 
       final element = tester.element(find.byType(CaptureScreen));
+      final l10n = AppLocalizations.of(element);
       final container = ProviderScope.containerOf(element);
 
-      // Tap the round camera shutter. onPressed is fire-and-forget and the
-      // persist phase paints an indefinite spinner, so settle by pumping
-      // real-time frames (bounded) until the controller leaves the in-flight
-      // phases — a pumpAndSettle() here would deadlock against the spinner.
+      // Tap the round shutter once: captureFirst snaps the back frame and parks
+      // in awaitingSecond. Bounded real-time settle (the open/capture awaits).
       await tester.tap(find.byIcon(Icons.photo_camera));
-      for (var i = 0; i < 50; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 5)),
-        );
-        await tester.pump();
-        final s = container.read(captureControllerProvider);
-        if (s is! CaptureCapturing &&
-            s is! CapturePersisting &&
-            s is! CaptureIdle) {
-          break;
-        }
-      }
+      await _settleUntilSteady(tester, container);
 
-      // The routed flow reached the durable terminal state and rendered the
-      // calm saved-confirmation glyph.
       expect(
         container.read(captureControllerProvider),
-        isA<CapturePersisted>(),
+        isA<CaptureAwaitingSecond>(),
       );
-      expect(find.byIcon(Icons.check_circle_outline), findsOneWidget);
-
-      // No filtering anywhere in the result subtree (FR-11) and no alarm-red.
-      expect(find.byType(ColorFiltered), findsNothing);
-      final error = Theme.of(element).colorScheme.error;
-      for (final i in tester.widgetList<Icon>(find.byType(Icon))) {
-        expect(i.color, isNot(error));
-      }
+      // The captured back frame is shown minimized in the PiP corner, and the
+      // round shutter is still offered for the second (front) snap.
+      expect(
+        find.bySemanticsLabel(l10n.captureFirstFramePipLabel),
+        findsOneWidget,
+      );
+      expect(find.byIcon(Icons.photo_camera), findsOneWidget);
     });
 
     testWidgets(
-        'saved confirmation offers a "take another" affordance that returns '
-        'to the idle shutter (no stuck confirm screen)', (tester) async {
+        'the second shutter tap captures front, persists the pair, and lands '
+        'on review with keep / delete / retake (no alarm-red) (en)',
+        (tester) async {
       final fake = FakeCameraPlatform();
       addTearDown(() => fake.tempDir.deleteSync(recursive: true));
       final repo = FakeEntryRepository();
       addTearDown(() => repo.tree.deleteSync(recursive: true));
 
+      // Geo ON so the strip path is skipped on the fake's stub bytes.
       await pumpCaptureScreen(
         tester,
         locale: const Locale('en'),
@@ -182,45 +162,82 @@ void main() {
       final l10n = AppLocalizations.of(element);
       final container = ProviderScope.containerOf(element);
 
-      // Drive a capture all the way to the durable saved-confirmation terminal.
+      // Two-step: tap to capture back, then tap again to capture front+persist.
       await tester.tap(find.byIcon(Icons.photo_camera));
-      for (var i = 0; i < 50; i++) {
-        await tester.runAsync(
-          () => Future<void>.delayed(const Duration(milliseconds: 5)),
-        );
-        await tester.pump();
-        final s = container.read(captureControllerProvider);
-        if (s is! CaptureCapturing &&
-            s is! CapturePersisting &&
-            s is! CaptureIdle) {
-          break;
-        }
-      }
+      await _settleUntilSteady(tester, container);
       expect(
         container.read(captureControllerProvider),
-        isA<CapturePersisted>(),
-        reason: 'precondition: on the saved confirmation',
+        isA<CaptureAwaitingSecond>(),
+        reason: 'precondition: back captured, awaiting second',
       );
-      // Settle the FAB cross-fade so the old shutter is fully gone before
-      // asserting (the spinner is gone once persisted, so this settles
-      // cleanly).
-      await tester.pumpAndSettle();
 
-      // The "take another" affordance is present and the round shutter is NOT
-      // (the bug was a stuck confirm screen with no way forward).
-      expect(find.text(l10n.captureTakeAnother), findsOneWidget);
-      expect(find.byIcon(Icons.photo_camera), findsNothing);
+      await tester.tap(find.byIcon(Icons.photo_camera));
+      await _settleUntilSteady(tester, container);
 
-      // Tapping it returns the screen to idle: the round shutter is back.
-      await tester.tap(find.text(l10n.captureTakeAnother));
-      await tester.pumpAndSettle();
+      // The pair persisted and landed on the REVIEW surface.
+      expect(
+        container.read(captureControllerProvider),
+        isA<CaptureReviewing>(),
+      );
+      // Both captured frames are shown, raw and unfiltered (FR-11).
+      expect(find.byType(Image), findsNWidgets(2));
+      expect(find.byType(ColorFiltered), findsNothing);
+      // The three review actions are present.
+      expect(find.text(l10n.captureReviewKeepLabel), findsOneWidget);
+      expect(find.text(l10n.captureReviewDeleteLabel), findsOneWidget);
+      expect(find.text(l10n.captureReviewRetakeLabel), findsOneWidget);
+
+      // No alarm-red anywhere on the review.
+      final error = Theme.of(element).colorScheme.error;
+      for (final i in tester.widgetList<Icon>(find.byType(Icon))) {
+        expect(i.color, isNot(error));
+      }
+    });
+
+    testWidgets(
+        'keep on the review returns to the idle shutter (pair stays saved)',
+        (tester) async {
+      final fake = FakeCameraPlatform();
+      addTearDown(() => fake.tempDir.deleteSync(recursive: true));
+      final repo = FakeEntryRepository();
+      addTearDown(() => repo.tree.deleteSync(recursive: true));
+      // A reader fake so the (un-tapped) delete path has a seam; keep must NOT
+      // touch it.
+      final reader = FakeEntryReader(const <String, Map<String, dynamic>>{});
+
+      await pumpCaptureScreen(
+        tester,
+        locale: const Locale('en'),
+        fake: fake,
+        entryRepository: repo,
+        geoStore: FakeGeoTagPreferenceStore(enabled: true),
+        entryReader: reader,
+      );
+
+      final element = tester.element(find.byType(CaptureScreen));
+      final l10n = AppLocalizations.of(element);
+      final container = ProviderScope.containerOf(element);
+
+      // Drive a full two-step capture to the review.
+      await tester.tap(find.byIcon(Icons.photo_camera));
+      await _settleUntilSteady(tester, container);
+      await tester.tap(find.byIcon(Icons.photo_camera));
+      await _settleUntilSteady(tester, container);
+      expect(
+        container.read(captureControllerProvider),
+        isA<CaptureReviewing>(),
+        reason: 'precondition: under review',
+      );
+
+      // Keep -> back to idle with the round shutter offered again.
+      await tester.tap(find.text(l10n.captureReviewKeepLabel));
+      await _settleUntilSteady(tester, container);
 
       expect(
         container.read(captureControllerProvider),
         isA<CaptureIdle>(),
       );
       expect(find.byIcon(Icons.photo_camera), findsOneWidget);
-      expect(find.text(l10n.captureTakeAnother), findsNothing);
     });
 
     testWidgets('the leading close (X) navigates back to the calendar home (/)',
@@ -273,4 +290,24 @@ void main() {
       expect(find.byType(CaptureScreen), findsNothing);
     });
   });
+}
+
+/// Pumps bounded real-time frames until the controller settles out of the
+/// in-flight phases (capturing / persisting), draining the fire-and-forget
+/// capture + persist + preview-open awaits. A `pumpAndSettle()` would deadlock
+/// against the persist spinner, so this polls the controller state instead.
+Future<void> _settleUntilSteady(
+  WidgetTester tester,
+  ProviderContainer container,
+) async {
+  for (var i = 0; i < 60; i++) {
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 5)),
+    );
+    await tester.pump();
+    final s = container.read(captureControllerProvider);
+    if (s is! CaptureCapturing && s is! CapturePersisting) {
+      break;
+    }
+  }
 }

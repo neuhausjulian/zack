@@ -146,6 +146,18 @@ class AppLocalizationsDe extends AppLocalizations {
   String get captureShutterLabel => 'Foto aufnehmen';
 
   @override
+  String get captureFirstFramePipLabel => 'Aufgenommenes Rückfoto';
+
+  @override
+  String get captureReviewKeepLabel => 'Behalten';
+
+  @override
+  String get captureReviewDeleteLabel => 'Löschen';
+
+  @override
+  String get captureReviewRetakeLabel => 'Wiederholen';
+
+  @override
   String get dayDetailCloseLabel => 'Schliessen';
 
   @override

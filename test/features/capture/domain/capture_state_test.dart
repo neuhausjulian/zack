@@ -6,6 +6,7 @@ import 'package:zack/features/capture/domain/camera_lens.dart';
 import 'package:zack/features/capture/domain/capture_record.dart';
 import 'package:zack/features/capture/domain/capture_state.dart';
 import 'package:zack/features/capture/domain/missed_reason.dart';
+import 'package:zack/features/storage/domain/entry_repository.dart';
 
 /// Describes a [CaptureState] via an exhaustive `switch` with no `default` arm.
 ///
@@ -16,10 +17,14 @@ import 'package:zack/features/capture/domain/missed_reason.dart';
 String describe(CaptureState state) => switch (state) {
       CaptureIdle() => 'idle',
       CaptureCapturing(:final lens) => 'capturing:${lens.name}',
+      CaptureAwaitingSecond(:final firstFrame) =>
+        'awaitingSecond:${firstFrame.lens.name}',
       CaptureCaptured(:final record) => 'captured:${record.captureId}',
       CaptureMissed(:final reason) => 'missed:${reason.name}',
       CapturePersisting() => 'persisting',
       CapturePersisted(:final entry) => 'persisted:${entry.dayFolder}',
+      CaptureReviewing(:final entry, :final record) =>
+        'reviewing:${entry.dayFolder}:${record.captureId}',
       CaptureNeedsFolderPick(:final pendingRecord) =>
         'needsFolderPick:${pendingRecord.captureId}',
       CaptureFolderUnreachable(:final pendingRecord) =>
@@ -135,6 +140,35 @@ void main() {
 
     test('captured -> captured:<captureId>', () {
       expect(describe(CaptureState.captured(record())), 'captured:cap-1');
+    });
+
+    test('awaitingSecond -> awaitingSecond:<lens> (M005 UAT round 3)', () {
+      final back = CapturedFrame(
+        lens: CameraLens.back,
+        filePath: '/tmp/back.jpg',
+        capturedAt: capturedAt,
+      );
+      expect(
+        describe(CaptureState.awaitingSecond(back)),
+        'awaitingSecond:back',
+      );
+      expect(
+        CaptureState.awaitingSecond(back),
+        isA<CaptureAwaitingSecond>(),
+      );
+    });
+
+    test('reviewing -> reviewing:<dayFolder>:<captureId> (M005 UAT round 3)',
+        () {
+      const entry = PersistedEntry(
+        dayFolder: '2026-06-03',
+        backFile: '2026-06-03/back.jpg',
+        frontFile: '2026-06-03/front.jpg',
+        entryFile: '2026-06-03/entry.json',
+      );
+      final state = CaptureState.reviewing(entry, record());
+      expect(describe(state), 'reviewing:2026-06-03:cap-1');
+      expect(state, isA<CaptureReviewing>());
     });
 
     test('missed reads MissedReason out of the variant', () {

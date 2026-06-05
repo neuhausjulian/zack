@@ -55,16 +55,18 @@ extension CaptureStatePatterns on CaptureState {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( CaptureIdle value)?  idle,TResult Function( CaptureCapturing value)?  capturing,TResult Function( CaptureCaptured value)?  captured,TResult Function( CaptureMissed value)?  missed,TResult Function( CapturePersisting value)?  persisting,TResult Function( CapturePersisted value)?  persisted,TResult Function( CaptureNeedsFolderPick value)?  needsFolderPick,TResult Function( CaptureFolderUnreachable value)?  folderUnreachable,TResult Function( CapturePersistFailed value)?  persistFailed,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( CaptureIdle value)?  idle,TResult Function( CaptureCapturing value)?  capturing,TResult Function( CaptureAwaitingSecond value)?  awaitingSecond,TResult Function( CaptureCaptured value)?  captured,TResult Function( CaptureMissed value)?  missed,TResult Function( CapturePersisting value)?  persisting,TResult Function( CapturePersisted value)?  persisted,TResult Function( CaptureReviewing value)?  reviewing,TResult Function( CaptureNeedsFolderPick value)?  needsFolderPick,TResult Function( CaptureFolderUnreachable value)?  folderUnreachable,TResult Function( CapturePersistFailed value)?  persistFailed,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case CaptureIdle() when idle != null:
 return idle(_that);case CaptureCapturing() when capturing != null:
-return capturing(_that);case CaptureCaptured() when captured != null:
+return capturing(_that);case CaptureAwaitingSecond() when awaitingSecond != null:
+return awaitingSecond(_that);case CaptureCaptured() when captured != null:
 return captured(_that);case CaptureMissed() when missed != null:
 return missed(_that);case CapturePersisting() when persisting != null:
 return persisting(_that);case CapturePersisted() when persisted != null:
-return persisted(_that);case CaptureNeedsFolderPick() when needsFolderPick != null:
+return persisted(_that);case CaptureReviewing() when reviewing != null:
+return reviewing(_that);case CaptureNeedsFolderPick() when needsFolderPick != null:
 return needsFolderPick(_that);case CaptureFolderUnreachable() when folderUnreachable != null:
 return folderUnreachable(_that);case CapturePersistFailed() when persistFailed != null:
 return persistFailed(_that);case _:
@@ -85,16 +87,18 @@ return persistFailed(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( CaptureIdle value)  idle,required TResult Function( CaptureCapturing value)  capturing,required TResult Function( CaptureCaptured value)  captured,required TResult Function( CaptureMissed value)  missed,required TResult Function( CapturePersisting value)  persisting,required TResult Function( CapturePersisted value)  persisted,required TResult Function( CaptureNeedsFolderPick value)  needsFolderPick,required TResult Function( CaptureFolderUnreachable value)  folderUnreachable,required TResult Function( CapturePersistFailed value)  persistFailed,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( CaptureIdle value)  idle,required TResult Function( CaptureCapturing value)  capturing,required TResult Function( CaptureAwaitingSecond value)  awaitingSecond,required TResult Function( CaptureCaptured value)  captured,required TResult Function( CaptureMissed value)  missed,required TResult Function( CapturePersisting value)  persisting,required TResult Function( CapturePersisted value)  persisted,required TResult Function( CaptureReviewing value)  reviewing,required TResult Function( CaptureNeedsFolderPick value)  needsFolderPick,required TResult Function( CaptureFolderUnreachable value)  folderUnreachable,required TResult Function( CapturePersistFailed value)  persistFailed,}){
 final _that = this;
 switch (_that) {
 case CaptureIdle():
 return idle(_that);case CaptureCapturing():
-return capturing(_that);case CaptureCaptured():
+return capturing(_that);case CaptureAwaitingSecond():
+return awaitingSecond(_that);case CaptureCaptured():
 return captured(_that);case CaptureMissed():
 return missed(_that);case CapturePersisting():
 return persisting(_that);case CapturePersisted():
-return persisted(_that);case CaptureNeedsFolderPick():
+return persisted(_that);case CaptureReviewing():
+return reviewing(_that);case CaptureNeedsFolderPick():
 return needsFolderPick(_that);case CaptureFolderUnreachable():
 return folderUnreachable(_that);case CapturePersistFailed():
 return persistFailed(_that);}
@@ -111,16 +115,18 @@ return persistFailed(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( CaptureIdle value)?  idle,TResult? Function( CaptureCapturing value)?  capturing,TResult? Function( CaptureCaptured value)?  captured,TResult? Function( CaptureMissed value)?  missed,TResult? Function( CapturePersisting value)?  persisting,TResult? Function( CapturePersisted value)?  persisted,TResult? Function( CaptureNeedsFolderPick value)?  needsFolderPick,TResult? Function( CaptureFolderUnreachable value)?  folderUnreachable,TResult? Function( CapturePersistFailed value)?  persistFailed,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( CaptureIdle value)?  idle,TResult? Function( CaptureCapturing value)?  capturing,TResult? Function( CaptureAwaitingSecond value)?  awaitingSecond,TResult? Function( CaptureCaptured value)?  captured,TResult? Function( CaptureMissed value)?  missed,TResult? Function( CapturePersisting value)?  persisting,TResult? Function( CapturePersisted value)?  persisted,TResult? Function( CaptureReviewing value)?  reviewing,TResult? Function( CaptureNeedsFolderPick value)?  needsFolderPick,TResult? Function( CaptureFolderUnreachable value)?  folderUnreachable,TResult? Function( CapturePersistFailed value)?  persistFailed,}){
 final _that = this;
 switch (_that) {
 case CaptureIdle() when idle != null:
 return idle(_that);case CaptureCapturing() when capturing != null:
-return capturing(_that);case CaptureCaptured() when captured != null:
+return capturing(_that);case CaptureAwaitingSecond() when awaitingSecond != null:
+return awaitingSecond(_that);case CaptureCaptured() when captured != null:
 return captured(_that);case CaptureMissed() when missed != null:
 return missed(_that);case CapturePersisting() when persisting != null:
 return persisting(_that);case CapturePersisted() when persisted != null:
-return persisted(_that);case CaptureNeedsFolderPick() when needsFolderPick != null:
+return persisted(_that);case CaptureReviewing() when reviewing != null:
+return reviewing(_that);case CaptureNeedsFolderPick() when needsFolderPick != null:
 return needsFolderPick(_that);case CaptureFolderUnreachable() when folderUnreachable != null:
 return folderUnreachable(_that);case CapturePersistFailed() when persistFailed != null:
 return persistFailed(_that);case _:
@@ -140,15 +146,17 @@ return persistFailed(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  idle,TResult Function( CameraLens lens)?  capturing,TResult Function( CaptureRecord record)?  captured,TResult Function( MissedReason reason)?  missed,TResult Function()?  persisting,TResult Function( PersistedEntry entry)?  persisted,TResult Function( CaptureRecord pendingRecord)?  needsFolderPick,TResult Function( CaptureRecord pendingRecord)?  folderUnreachable,TResult Function( StorageFailureKind kind,  CaptureRecord pendingRecord)?  persistFailed,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  idle,TResult Function( CameraLens lens)?  capturing,TResult Function( CapturedFrame firstFrame)?  awaitingSecond,TResult Function( CaptureRecord record)?  captured,TResult Function( MissedReason reason)?  missed,TResult Function()?  persisting,TResult Function( PersistedEntry entry)?  persisted,TResult Function( PersistedEntry entry,  CaptureRecord record)?  reviewing,TResult Function( CaptureRecord pendingRecord)?  needsFolderPick,TResult Function( CaptureRecord pendingRecord)?  folderUnreachable,TResult Function( StorageFailureKind kind,  CaptureRecord pendingRecord)?  persistFailed,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case CaptureIdle() when idle != null:
 return idle();case CaptureCapturing() when capturing != null:
-return capturing(_that.lens);case CaptureCaptured() when captured != null:
+return capturing(_that.lens);case CaptureAwaitingSecond() when awaitingSecond != null:
+return awaitingSecond(_that.firstFrame);case CaptureCaptured() when captured != null:
 return captured(_that.record);case CaptureMissed() when missed != null:
 return missed(_that.reason);case CapturePersisting() when persisting != null:
 return persisting();case CapturePersisted() when persisted != null:
-return persisted(_that.entry);case CaptureNeedsFolderPick() when needsFolderPick != null:
+return persisted(_that.entry);case CaptureReviewing() when reviewing != null:
+return reviewing(_that.entry,_that.record);case CaptureNeedsFolderPick() when needsFolderPick != null:
 return needsFolderPick(_that.pendingRecord);case CaptureFolderUnreachable() when folderUnreachable != null:
 return folderUnreachable(_that.pendingRecord);case CapturePersistFailed() when persistFailed != null:
 return persistFailed(_that.kind,_that.pendingRecord);case _:
@@ -169,15 +177,17 @@ return persistFailed(_that.kind,_that.pendingRecord);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  idle,required TResult Function( CameraLens lens)  capturing,required TResult Function( CaptureRecord record)  captured,required TResult Function( MissedReason reason)  missed,required TResult Function()  persisting,required TResult Function( PersistedEntry entry)  persisted,required TResult Function( CaptureRecord pendingRecord)  needsFolderPick,required TResult Function( CaptureRecord pendingRecord)  folderUnreachable,required TResult Function( StorageFailureKind kind,  CaptureRecord pendingRecord)  persistFailed,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  idle,required TResult Function( CameraLens lens)  capturing,required TResult Function( CapturedFrame firstFrame)  awaitingSecond,required TResult Function( CaptureRecord record)  captured,required TResult Function( MissedReason reason)  missed,required TResult Function()  persisting,required TResult Function( PersistedEntry entry)  persisted,required TResult Function( PersistedEntry entry,  CaptureRecord record)  reviewing,required TResult Function( CaptureRecord pendingRecord)  needsFolderPick,required TResult Function( CaptureRecord pendingRecord)  folderUnreachable,required TResult Function( StorageFailureKind kind,  CaptureRecord pendingRecord)  persistFailed,}) {final _that = this;
 switch (_that) {
 case CaptureIdle():
 return idle();case CaptureCapturing():
-return capturing(_that.lens);case CaptureCaptured():
+return capturing(_that.lens);case CaptureAwaitingSecond():
+return awaitingSecond(_that.firstFrame);case CaptureCaptured():
 return captured(_that.record);case CaptureMissed():
 return missed(_that.reason);case CapturePersisting():
 return persisting();case CapturePersisted():
-return persisted(_that.entry);case CaptureNeedsFolderPick():
+return persisted(_that.entry);case CaptureReviewing():
+return reviewing(_that.entry,_that.record);case CaptureNeedsFolderPick():
 return needsFolderPick(_that.pendingRecord);case CaptureFolderUnreachable():
 return folderUnreachable(_that.pendingRecord);case CapturePersistFailed():
 return persistFailed(_that.kind,_that.pendingRecord);}
@@ -194,15 +204,17 @@ return persistFailed(_that.kind,_that.pendingRecord);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  idle,TResult? Function( CameraLens lens)?  capturing,TResult? Function( CaptureRecord record)?  captured,TResult? Function( MissedReason reason)?  missed,TResult? Function()?  persisting,TResult? Function( PersistedEntry entry)?  persisted,TResult? Function( CaptureRecord pendingRecord)?  needsFolderPick,TResult? Function( CaptureRecord pendingRecord)?  folderUnreachable,TResult? Function( StorageFailureKind kind,  CaptureRecord pendingRecord)?  persistFailed,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  idle,TResult? Function( CameraLens lens)?  capturing,TResult? Function( CapturedFrame firstFrame)?  awaitingSecond,TResult? Function( CaptureRecord record)?  captured,TResult? Function( MissedReason reason)?  missed,TResult? Function()?  persisting,TResult? Function( PersistedEntry entry)?  persisted,TResult? Function( PersistedEntry entry,  CaptureRecord record)?  reviewing,TResult? Function( CaptureRecord pendingRecord)?  needsFolderPick,TResult? Function( CaptureRecord pendingRecord)?  folderUnreachable,TResult? Function( StorageFailureKind kind,  CaptureRecord pendingRecord)?  persistFailed,}) {final _that = this;
 switch (_that) {
 case CaptureIdle() when idle != null:
 return idle();case CaptureCapturing() when capturing != null:
-return capturing(_that.lens);case CaptureCaptured() when captured != null:
+return capturing(_that.lens);case CaptureAwaitingSecond() when awaitingSecond != null:
+return awaitingSecond(_that.firstFrame);case CaptureCaptured() when captured != null:
 return captured(_that.record);case CaptureMissed() when missed != null:
 return missed(_that.reason);case CapturePersisting() when persisting != null:
 return persisting();case CapturePersisted() when persisted != null:
-return persisted(_that.entry);case CaptureNeedsFolderPick() when needsFolderPick != null:
+return persisted(_that.entry);case CaptureReviewing() when reviewing != null:
+return reviewing(_that.entry,_that.record);case CaptureNeedsFolderPick() when needsFolderPick != null:
 return needsFolderPick(_that.pendingRecord);case CaptureFolderUnreachable() when folderUnreachable != null:
 return folderUnreachable(_that.pendingRecord);case CapturePersistFailed() when persistFailed != null:
 return persistFailed(_that.kind,_that.pendingRecord);case _:
@@ -309,6 +321,81 @@ as CameraLens,
 }
 
 
+}
+
+/// @nodoc
+
+
+class CaptureAwaitingSecond implements CaptureState {
+  const CaptureAwaitingSecond(this.firstFrame);
+  
+
+ final  CapturedFrame firstFrame;
+
+/// Create a copy of CaptureState
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$CaptureAwaitingSecondCopyWith<CaptureAwaitingSecond> get copyWith => _$CaptureAwaitingSecondCopyWithImpl<CaptureAwaitingSecond>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CaptureAwaitingSecond&&(identical(other.firstFrame, firstFrame) || other.firstFrame == firstFrame));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,firstFrame);
+
+@override
+String toString() {
+  return 'CaptureState.awaitingSecond(firstFrame: $firstFrame)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $CaptureAwaitingSecondCopyWith<$Res> implements $CaptureStateCopyWith<$Res> {
+  factory $CaptureAwaitingSecondCopyWith(CaptureAwaitingSecond value, $Res Function(CaptureAwaitingSecond) _then) = _$CaptureAwaitingSecondCopyWithImpl;
+@useResult
+$Res call({
+ CapturedFrame firstFrame
+});
+
+
+$CapturedFrameCopyWith<$Res> get firstFrame;
+
+}
+/// @nodoc
+class _$CaptureAwaitingSecondCopyWithImpl<$Res>
+    implements $CaptureAwaitingSecondCopyWith<$Res> {
+  _$CaptureAwaitingSecondCopyWithImpl(this._self, this._then);
+
+  final CaptureAwaitingSecond _self;
+  final $Res Function(CaptureAwaitingSecond) _then;
+
+/// Create a copy of CaptureState
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? firstFrame = null,}) {
+  return _then(CaptureAwaitingSecond(
+null == firstFrame ? _self.firstFrame : firstFrame // ignore: cast_nullable_to_non_nullable
+as CapturedFrame,
+  ));
+}
+
+/// Create a copy of CaptureState
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$CapturedFrameCopyWith<$Res> get firstFrame {
+  
+  return $CapturedFrameCopyWith<$Res>(_self.firstFrame, (value) {
+    return _then(_self.copyWith(firstFrame: value));
+  });
+}
 }
 
 /// @nodoc
@@ -548,6 +635,83 @@ as PersistedEntry,
 }
 
 
+}
+
+/// @nodoc
+
+
+class CaptureReviewing implements CaptureState {
+  const CaptureReviewing(this.entry, this.record);
+  
+
+ final  PersistedEntry entry;
+ final  CaptureRecord record;
+
+/// Create a copy of CaptureState
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$CaptureReviewingCopyWith<CaptureReviewing> get copyWith => _$CaptureReviewingCopyWithImpl<CaptureReviewing>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is CaptureReviewing&&(identical(other.entry, entry) || other.entry == entry)&&(identical(other.record, record) || other.record == record));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,entry,record);
+
+@override
+String toString() {
+  return 'CaptureState.reviewing(entry: $entry, record: $record)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $CaptureReviewingCopyWith<$Res> implements $CaptureStateCopyWith<$Res> {
+  factory $CaptureReviewingCopyWith(CaptureReviewing value, $Res Function(CaptureReviewing) _then) = _$CaptureReviewingCopyWithImpl;
+@useResult
+$Res call({
+ PersistedEntry entry, CaptureRecord record
+});
+
+
+$CaptureRecordCopyWith<$Res> get record;
+
+}
+/// @nodoc
+class _$CaptureReviewingCopyWithImpl<$Res>
+    implements $CaptureReviewingCopyWith<$Res> {
+  _$CaptureReviewingCopyWithImpl(this._self, this._then);
+
+  final CaptureReviewing _self;
+  final $Res Function(CaptureReviewing) _then;
+
+/// Create a copy of CaptureState
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? entry = null,Object? record = null,}) {
+  return _then(CaptureReviewing(
+null == entry ? _self.entry : entry // ignore: cast_nullable_to_non_nullable
+as PersistedEntry,null == record ? _self.record : record // ignore: cast_nullable_to_non_nullable
+as CaptureRecord,
+  ));
+}
+
+/// Create a copy of CaptureState
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$CaptureRecordCopyWith<$Res> get record {
+  
+  return $CaptureRecordCopyWith<$Res>(_self.record, (value) {
+    return _then(_self.copyWith(record: value));
+  });
+}
 }
 
 /// @nodoc

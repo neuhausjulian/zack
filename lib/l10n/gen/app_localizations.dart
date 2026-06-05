@@ -344,6 +344,30 @@ abstract class AppLocalizations {
   /// **'Take photo'**
   String get captureShutterLabel;
 
+  /// Accessibility label for the picture-in-picture thumbnail of the already-captured back frame shown in the corner while the live front preview fills the screen during the interactive two-step capture (M005 UAT round 3).
+  ///
+  /// In en, this message translates to:
+  /// **'Captured back photo'**
+  String get captureFirstFramePipLabel;
+
+  /// Label for the primary review action that keeps the just-captured pair (it is already saved) and returns to the capture screen idle state (M005 UAT round 3).
+  ///
+  /// In en, this message translates to:
+  /// **'Keep'**
+  String get captureReviewKeepLabel;
+
+  /// Label for the review action that deletes the just-captured pair from disk (both photos + entry.json) and returns to idle (M005 UAT round 3).
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get captureReviewDeleteLabel;
+
+  /// Label for the review action that deletes the just-captured pair from disk and restarts a fresh two-step capture (M005 UAT round 3).
+  ///
+  /// In en, this message translates to:
+  /// **'Retake'**
+  String get captureReviewRetakeLabel;
+
   /// Accessibility/tooltip label for the X close button on the day-detail screen (S04) that returns to the calendar home surface. Reused as the close affordance inside the fullscreen photo view.
   ///
   /// In en, this message translates to:
