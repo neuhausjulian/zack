@@ -19,7 +19,7 @@ part of 'calendar_controller.dart';
 /// lands in the map as a neutral cell rather than aborting the month — one bad
 /// day never blanks the grid.
 ///
-/// Returned as a `family` keyed by [month] so [CalendarScreen]'s PageView can
+/// Returned as a `family` keyed by [month] so `CalendarScreen`'s PageView can
 /// watch one provider per page and Riverpod caches each resolved month
 /// independently. Only the year and month of [month] matter; the day/time
 /// components are ignored by the YYYY-MM filter. Days with no folder are absent
@@ -39,7 +39,7 @@ final calendarMonthProvider = CalendarMonthFamily._();
 /// lands in the map as a neutral cell rather than aborting the month — one bad
 /// day never blanks the grid.
 ///
-/// Returned as a `family` keyed by [month] so [CalendarScreen]'s PageView can
+/// Returned as a `family` keyed by [month] so `CalendarScreen`'s PageView can
 /// watch one provider per page and Riverpod caches each resolved month
 /// independently. Only the year and month of [month] matter; the day/time
 /// components are ignored by the YYYY-MM filter. Days with no folder are absent
@@ -66,7 +66,7 @@ final class CalendarMonthProvider
   /// lands in the map as a neutral cell rather than aborting the month — one bad
   /// day never blanks the grid.
   ///
-  /// Returned as a `family` keyed by [month] so [CalendarScreen]'s PageView can
+  /// Returned as a `family` keyed by [month] so `CalendarScreen`'s PageView can
   /// watch one provider per page and Riverpod caches each resolved month
   /// independently. Only the year and month of [month] matter; the day/time
   /// components are ignored by the YYYY-MM filter. Days with no folder are absent
@@ -128,7 +128,7 @@ String _$calendarMonthHash() => r'ef939d3cb15920866292b319254e82a2fa4d2027';
 /// lands in the map as a neutral cell rather than aborting the month — one bad
 /// day never blanks the grid.
 ///
-/// Returned as a `family` keyed by [month] so [CalendarScreen]'s PageView can
+/// Returned as a `family` keyed by [month] so `CalendarScreen`'s PageView can
 /// watch one provider per page and Riverpod caches each resolved month
 /// independently. Only the year and month of [month] matter; the day/time
 /// components are ignored by the YYYY-MM filter. Days with no folder are absent
@@ -156,7 +156,7 @@ final class CalendarMonthFamily extends $Family
   /// lands in the map as a neutral cell rather than aborting the month — one bad
   /// day never blanks the grid.
   ///
-  /// Returned as a `family` keyed by [month] so [CalendarScreen]'s PageView can
+  /// Returned as a `family` keyed by [month] so `CalendarScreen`'s PageView can
   /// watch one provider per page and Riverpod caches each resolved month
   /// independently. Only the year and month of [month] matter; the day/time
   /// components are ignored by the YYYY-MM filter. Days with no folder are absent
