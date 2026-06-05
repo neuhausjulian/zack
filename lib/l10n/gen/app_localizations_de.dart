@@ -107,4 +107,22 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get onboardingFinishButton => 'Los geht\'s';
+
+  @override
+  String get calendarScreenTitle => 'Tagebuch';
+
+  @override
+  String get calendarDayHasPhotoLabel => 'Tag mit Foto';
+
+  @override
+  String get calendarDayNoPhotoLabel => 'Kein Foto';
+
+  @override
+  String get calendarDayUnansweredLabel => 'Kein Eintrag';
+
+  @override
+  String get calendarDayUnknownLabel => 'Eintrag nicht verfügbar';
+
+  @override
+  String get calendarOpenCaptureLabel => 'Spontan';
 }

@@ -271,6 +271,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Get started'**
   String get onboardingFinishButton;
+
+  /// AppBar/screen title for the / month-grid calendar home surface (S03). Diverges EN ('Diary') vs DE ('Tagebuch') intentionally — this is the boot-proof key whose DE!=EN difference the S03 boot-from-/ test asserts to prove locale resolution (R004/MEM017).
+  ///
+  /// In en, this message translates to:
+  /// **'Diary'**
+  String get calendarScreenTitle;
+
+  /// Neutral Semantics label for a calendar day cell in DayState.hasPhoto (the entry.json parsed with a real back+front capture). Tone is neutral and factual, never failure or blame (see DayState doc).
+  ///
+  /// In en, this message translates to:
+  /// **'Day with photo'**
+  String get calendarDayHasPhotoLabel;
+
+  /// Neutral Semantics label for a calendar day cell in DayState.noPhoto (a day folder with no valid capture). Neutral, not a failure state — an empty day is simply an empty day (see DayState doc).
+  ///
+  /// In en, this message translates to:
+  /// **'No photo'**
+  String get calendarDayNoPhotoLabel;
+
+  /// Neutral Semantics label for a calendar day cell in DayState.unanswered (a scheduled prompt that rolled over unanswered). Neutral, never blaming — a missed prompt is not the user's fault (see DayState doc).
+  ///
+  /// In en, this message translates to:
+  /// **'No entry'**
+  String get calendarDayUnansweredLabel;
+
+  /// Neutral Semantics label for a calendar day cell in DayState.unknown (the entry.json could not be parsed/corrupt). Rendered neutrally rather than as an error so one bad day never blanks the grid; an unparseable record is not the user's fault (see DayState doc).
+  ///
+  /// In en, this message translates to:
+  /// **'Entry unavailable'**
+  String get calendarDayUnknownLabel;
+
+  /// Label for the capture affordance on the calendar app bar that keeps /capture reachable from the home surface (S03 boot reachability). Mirrors the captureSpontan wording but kept as a distinct key so the calendar affordance can diverge from the shutter button independently.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture now'**
+  String get calendarOpenCaptureLabel;
 }
 
 class _AppLocalizationsDelegate
