@@ -43,6 +43,16 @@ class MonthGrid extends StatelessWidget {
   /// the navigation seam lives one layer up.
   final void Function(int day)? onDaySelected;
 
+  /// The YYYY-MM-DD day-folder name for [day] within [month] — the zero-padded
+  /// shape the EntryReader seam keys days by, so a has-photo cell can key its
+  /// `dayThumbnailProvider`. Matches `CalendarScreen._dayFolder` (the same
+  /// shape used for routing), computed here as a plain string with no SAF.
+  static String _dayFolder(DateTime month, int day) {
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${month.year.toString().padLeft(4, '0')}-${two(month.month)}-'
+        '${two(day)}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final locale = Localizations.localeOf(context).toString();
@@ -76,11 +86,18 @@ class MonthGrid extends StatelessWidget {
         if (days[day] != null && onDaySelected != null)
           // A populated cell is tappable: wrap the pure DayCell in a tap target
           // that routes to the day's detail view. DayCell itself stays pure —
-          // the navigation seam lives here, not in the cell.
+          // the navigation seam lives here, not in the cell. The reconstructed
+          // YYYY-MM-DD folder is threaded in so a has-photo cell can key its
+          // thumbnail (the same zero-padded shape calendar_screen uses); only a
+          // string is computed here — no SAF in the grid.
           GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () => onDaySelected(day),
-            child: DayCell(day: day, state: days[day]),
+            child: DayCell(
+              day: day,
+              state: days[day],
+              dayFolder: _dayFolder(month, day),
+            ),
           )
         else
           DayCell(day: day, state: days[day]),

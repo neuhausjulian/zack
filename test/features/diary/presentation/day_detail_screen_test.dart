@@ -176,10 +176,16 @@ void main() {
       final l10n = AppLocalizations.of(context);
 
       // Before swap: the large frame is back (_backBytes). Grab the large
-      // Image's bytes (the Positioned.fill image, first in the stack).
+      // Image's bytes (the Positioned.fill image, first in the stack). The
+      // _Frame's cacheWidth wraps the MemoryImage in a ResizeImage, so unwrap
+      // one layer before reading the underlying bytes.
       Uint8List largeBytesNow() {
         final image = tester.widgetList<Image>(find.byType(Image)).first;
-        return (image.image as MemoryImage).bytes;
+        final provider = image.image;
+        final memory = provider is ResizeImage
+            ? provider.imageProvider as MemoryImage
+            : provider as MemoryImage;
+        return memory.bytes;
       }
 
       expect(largeBytesNow(), _backBytes);

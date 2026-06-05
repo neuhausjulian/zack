@@ -1,6 +1,8 @@
 // Copyright 2026 The Zack Authors.
 // SPDX-License-Identifier: Apache-2.0
 
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,6 +12,7 @@ import 'package:zack/features/capture/domain/capture_record.dart';
 import 'package:zack/features/diary/presentation/calendar_screen.dart';
 import 'package:zack/features/diary/presentation/day_cell.dart';
 import 'package:zack/features/storage/data/entry_reader_provider.dart';
+import 'package:zack/features/storage/domain/entry_json.dart';
 import 'package:zack/l10n/gen/app_localizations.dart';
 
 import '../../storage/data/fake_entry_reader.dart';
@@ -34,19 +37,40 @@ CaptureRecord _record(DateTime month, int day) {
   );
 }
 
+/// A decodable 1x1 PNG standing in for a day's real back-lens thumbnail bytes.
+/// Must be valid image data (not arbitrary bytes) so the has-photo cell's
+/// [Image.memory] codec does not throw during the pump. Mirrors the fixture the
+/// detail-screen test uses.
+final Uint8List _thumbBytes = Uint8List.fromList(const [
+  137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, //
+  0, 0, 0, 1, 8, 2, 0, 0, 0, 144, 119, 83, 222, 0, 0, 0, 12, 73, 68, 65, //
+  84, 120, 156, 99, 56, 161, 161, 1, 0, 2, 212, 1, 25, 5, 80, 143, 164, //
+  0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+]);
+
+/// The on-disk back-frame filename the entry.json serializer derives for a
+/// has-photo [record], so a test can seed the fake's `frameBytes` under the
+/// exact name the thumbnail seam reads through.
+String _backFrameName(CaptureRecord record) =>
+    entryFileName(record.startedAt, CameraLens.back);
+
 /// Pumps [CalendarScreen] over an [entryReaderProvider] override seeded with
 /// [days], inside a [ProviderScope] + [MaterialApp] carrying the gen-l10n
 /// delegates at a fixed [locale] and the real [AppTheme]. Mirrors the capture
-/// screen's pump helper.
+/// screen's pump helper. [frameBytes] optionally backs the fake's thumbnail
+/// seam so a has-photo cell can resolve real bytes; left null, every has-photo
+/// cell resolves to the neutral placeholder (data(null)).
 Future<void> pumpCalendarScreen(
   WidgetTester tester, {
   required Locale locale,
   required Map<String, Map<String, dynamic>> days,
+  Map<String, Map<String, Uint8List>>? frameBytes,
 }) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
-        entryReaderProvider.overrideWithValue(FakeEntryReader(days)),
+        entryReaderProvider
+            .overrideWithValue(FakeEntryReader(days, frameBytes: frameBytes)),
       ],
       child: MaterialApp(
         locale: locale,
@@ -118,6 +142,46 @@ void main() {
         find.bySemanticsLabel(l10n.calendarDayUnansweredLabel),
         findsOneWidget,
       );
+    });
+
+    testWidgets(
+        'a seeded has-photo day renders its real thumbnail as an Image (en)',
+        (tester) async {
+      // Seed exactly one has-photo day, backing its back-lens frame with real
+      // decodable thumbnail bytes through the fake's thumbnail seam, plus a
+      // no-photo day that must stay imageless.
+      final photoRecord = _record(thisMonth, 5);
+      final photoFolder = _folder(thisMonth, 5);
+      final noPhotoFolder = _folder(thisMonth, 10);
+      await pumpCalendarScreen(
+        tester,
+        locale: const Locale('en'),
+        days: {
+          photoFolder: fakeHasPhotoDay(photoRecord),
+          noPhotoFolder: fakeNoPhotoDay(
+            DateTime.utc(thisMonth.year, thisMonth.month, 10),
+          ),
+        },
+        frameBytes: {
+          photoFolder: {_backFrameName(photoRecord): _thumbBytes},
+        },
+      );
+      // pumpAndSettle in the helper already drained the dayThumbnail future, so
+      // the has-photo cell has resolved from placeholder to Image.memory.
+
+      // Exactly one Image is on screen: the has-photo cell's resolved
+      // thumbnail. The no-photo day (and every empty/neutral cell) draws no
+      // Image, so the single Image proves the has-photo cell swapped its
+      // placeholder for real bytes rather than every cell sprouting one.
+      expect(find.byType(Image), findsOneWidget);
+      // The cell's cacheWidth wraps the MemoryImage in a ResizeImage, so unwrap
+      // one layer before asserting the underlying bytes match the seed.
+      final image = tester.widget<Image>(find.byType(Image));
+      final provider = image.image;
+      final memory = provider is ResizeImage
+          ? provider.imageProvider as MemoryImage
+          : provider as MemoryImage;
+      expect(memory.bytes, equals(_thumbBytes));
     });
 
     testWidgets('a corrupt day renders neutrally as unknown, not an error (en)',

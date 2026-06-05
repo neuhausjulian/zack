@@ -2,8 +2,10 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zack/core/theme/app_primitives.dart';
 import 'package:zack/core/theme/app_theme.dart';
+import 'package:zack/features/diary/presentation/thumbnail_controller.dart';
 import 'package:zack/features/storage/domain/entry_reader.dart';
 import 'package:zack/l10n/gen/app_localizations.dart';
 
@@ -11,9 +13,14 @@ import 'package:zack/l10n/gen/app_localizations.dart';
 /// [DayState] (D030 token mapping — no new token layer).
 ///
 /// Every state is rendered neutrally and distinctly, never as a failure/red:
-///   * [DayState.hasPhoto] — a filled square ([AspectRatio] 1.0) placeholder
-///     box in the surface-container tone standing in for the real thumbnail
-///     (real thumbnail bytes land in S05), with a small photo glyph.
+///   * [DayState.hasPhoto] — when a [dayFolder] is supplied, the day's real
+///     downscaled thumbnail bytes ([Image.memory]) clipped into a square box,
+///     resolving through `dayThumbnailProvider`; while loading (or on a
+///     null/error resolution) the same neutral surface-container placeholder box
+///     ([AspectRatio] 1.0) with a photo glyph is shown, so a not-yet-resolved
+///     or missing thumbnail reads identically to a quiet placeholder, never an
+///     error cell (R010/R012). With no [dayFolder] (the pure S03 widget tests
+///     that don't scope the provider) the placeholder box is rendered directly.
 ///   * [DayState.noPhoto] / [DayState.unanswered] / [DayState.unknown] —
 ///     quiet, distinct outlined cells in the neutral [ZackColors.missed] token,
 ///     each with its own glyph (an open circle, a calm dash, a question mark)
@@ -27,13 +34,27 @@ import 'package:zack/l10n/gen/app_localizations.dart';
 class DayCell extends StatelessWidget {
   /// Creates a cell for [day] (1..31) in [state]; a null [state] is an empty
   /// (no-folder) day rendered as a quiet blank cell with no a11y label.
-  const DayCell({required this.day, required this.state, super.key});
+  ///
+  /// [dayFolder] is the YYYY-MM-DD key the has-photo cell uses to resolve its
+  /// real thumbnail through `dayThumbnailProvider`. When null (the pure S03
+  /// MonthGrid widget tests that don't scope the provider) the has-photo cell
+  /// falls back to the neutral grey placeholder box, keeping those tests valid.
+  const DayCell({
+    required this.day,
+    required this.state,
+    this.dayFolder,
+    super.key,
+  });
 
   /// The day-of-month number shown in the cell.
   final int day;
 
   /// The neutral state this day reads as, or null for a day with no folder.
   final DayState? state;
+
+  /// The YYYY-MM-DD folder keying this day's thumbnail (has-photo branch only),
+  /// or null to render the neutral placeholder without touching any provider.
+  final String? dayFolder;
 
   @override
   Widget build(BuildContext context) {
@@ -64,8 +85,16 @@ class DayCell extends StatelessWidget {
       container: true,
       excludeSemantics: true,
       child: switch (state) {
-        // Has-photo: a centered square placeholder box for the thumbnail (S05).
-        DayState.hasPhoto => _PhotoCell(day: day, color: scheme.onSurface),
+        // Has-photo: the day's real downscaled thumbnail when we have a folder
+        // to key it by, else the neutral placeholder box (the pure S03 tests
+        // that don't scope the provider pass dayFolder == null).
+        DayState.hasPhoto => dayFolder == null
+            ? _PhotoCell(day: day, color: scheme.onSurface)
+            : _ThumbnailPhotoCell(
+                day: day,
+                dayFolder: dayFolder!,
+                color: scheme.onSurface,
+              ),
         // No-photo / unanswered / unknown: quiet outlined neutral cells in the
         // missed token, distinguished only by their glyph — never alarm red.
         DayState.noPhoto => _NeutralCell(
@@ -124,6 +153,60 @@ class _PhotoCell extends StatelessWidget {
             day: day,
             icon: Icons.photo_outlined,
             color: color,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The has-photo cell backed by real bytes: watches `dayThumbnailProvider`
+/// keyed by [dayFolder] and renders the resolved downscaled thumbnail as a
+/// square [Image.memory] clipped to [AppPrimitives.radiusXs]. While the future
+/// is loading, and on a null (no/undecodable thumbnail) or error resolution, it
+/// falls back to the neutral [_PhotoCell] placeholder — so a not-yet-resolved,
+/// missing, or failed thumbnail all read as the same quiet grey box rather than
+/// an alarm cell (R010/R012). The thumbnail's [AsyncValue] is the inspectable
+/// surface: a future agent sees placeholder vs Image.memory directly in the
+/// tree.
+class _ThumbnailPhotoCell extends ConsumerWidget {
+  const _ThumbnailPhotoCell({
+    required this.day,
+    required this.dayFolder,
+    required this.color,
+  });
+
+  final int day;
+  final String dayFolder;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final placeholder = _PhotoCell(day: day, color: color);
+    final thumbnail = ref.watch(dayThumbnailProvider(dayFolder));
+    final bytes = thumbnail.value;
+    // Loading / error / data(null) all collapse to the same neutral placeholder
+    // (AsyncValue.value is null in every one of those cases); only resolved
+    // non-null bytes render the real image.
+    if (bytes == null) {
+      return placeholder;
+    }
+    return Center(
+      child: AspectRatio(
+        aspectRatio: 1,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(AppPrimitives.radiusXs),
+          child: Image.memory(
+            bytes,
+            fit: BoxFit.cover,
+            // Decode cap: a calendar cell is tiny, so cap the decode to keep
+            // the image cache's memory proportional to the displayed size,
+            // not the source (the bytes are already downscaled; this bounds
+            // the decode).
+            cacheWidth: 256,
+            // A frame that fails to decode degrades to the same neutral
+            // placeholder rather than an error glyph (R010 tone).
+            errorBuilder: (context, error, stackTrace) => placeholder,
           ),
         ),
       ),

@@ -347,7 +347,12 @@ class _Frame extends StatelessWidget {
       child: Stack(
         fit: StackFit.expand,
         children: [
-          Image.memory(bytes, fit: BoxFit.cover),
+          // cacheWidth caps the decode resolution: a detail frame fills at most
+          // the screen width, so decoding the full-res source into the image
+          // cache wastes memory. 1080 covers common device widths while
+          // bounding the decoded bitmap — a pure memory polish, no visible
+          // change.
+          Image.memory(bytes, fit: BoxFit.cover, cacheWidth: 1080),
           if (overlay != null) Center(child: overlay),
         ],
       ),
