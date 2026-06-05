@@ -21,7 +21,8 @@ part of 'day_detail_controller.dart';
 /// A frame whose bytes come back null (missing / unreadable) leaves that lens's
 /// bytes null in the view-model, surfacing the missing-frame condition as
 /// inspectable widget state (a neutral placeholder) rather than a throw — the
-/// read-side mirror of [readEntryForDay]'s corrupt-isolation. For any
+/// read-side mirror of [EntryReader.readEntryForDay]'s corrupt-isolation. For
+/// any
 /// non-has-photo state (no-photo / unanswered / unknown) both lens byte slots
 /// stay null: there is no flip-card, only the neutral panel and the note
 /// editor.
@@ -45,7 +46,8 @@ final dayDetailProvider = DayDetailFamily._();
 /// A frame whose bytes come back null (missing / unreadable) leaves that lens's
 /// bytes null in the view-model, surfacing the missing-frame condition as
 /// inspectable widget state (a neutral placeholder) rather than a throw — the
-/// read-side mirror of [readEntryForDay]'s corrupt-isolation. For any
+/// read-side mirror of [EntryReader.readEntryForDay]'s corrupt-isolation. For
+/// any
 /// non-has-photo state (no-photo / unanswered / unknown) both lens byte slots
 /// stay null: there is no flip-card, only the neutral panel and the note
 /// editor.
@@ -74,7 +76,8 @@ final class DayDetailProvider
   /// A frame whose bytes come back null (missing / unreadable) leaves that lens's
   /// bytes null in the view-model, surfacing the missing-frame condition as
   /// inspectable widget state (a neutral placeholder) rather than a throw — the
-  /// read-side mirror of [readEntryForDay]'s corrupt-isolation. For any
+  /// read-side mirror of [EntryReader.readEntryForDay]'s corrupt-isolation. For
+  /// any
   /// non-has-photo state (no-photo / unanswered / unknown) both lens byte slots
   /// stay null: there is no flip-card, only the neutral panel and the note
   /// editor.
@@ -140,7 +143,8 @@ String _$dayDetailHash() => r'b1847c45d8d763736e945361a81eef7b47b11aad';
 /// A frame whose bytes come back null (missing / unreadable) leaves that lens's
 /// bytes null in the view-model, surfacing the missing-frame condition as
 /// inspectable widget state (a neutral placeholder) rather than a throw — the
-/// read-side mirror of [readEntryForDay]'s corrupt-isolation. For any
+/// read-side mirror of [EntryReader.readEntryForDay]'s corrupt-isolation. For
+/// any
 /// non-has-photo state (no-photo / unanswered / unknown) both lens byte slots
 /// stay null: there is no flip-card, only the neutral panel and the note
 /// editor.
@@ -172,7 +176,8 @@ final class DayDetailFamily extends $Family
   /// A frame whose bytes come back null (missing / unreadable) leaves that lens's
   /// bytes null in the view-model, surfacing the missing-frame condition as
   /// inspectable widget state (a neutral placeholder) rather than a throw — the
-  /// read-side mirror of [readEntryForDay]'s corrupt-isolation. For any
+  /// read-side mirror of [EntryReader.readEntryForDay]'s corrupt-isolation. For
+  /// any
   /// non-has-photo state (no-photo / unanswered / unknown) both lens byte slots
   /// stay null: there is no flip-card, only the neutral panel and the note
   /// editor.
