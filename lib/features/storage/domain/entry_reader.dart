@@ -109,4 +109,22 @@ abstract interface class EntryReader {
   /// or crash the calendar — the diary still shows every other day. A genuinely
   /// unknown folder (never listed) is a programming error and may throw.
   Future<DayEntry> readEntryForDay(String dayFolder);
+
+  /// Writes [note] into the day's entry.json note slot (D027).
+  ///
+  /// Co-located on the read port so S04's detail view writes notes back through
+  /// the same seam the calendar reads from. This is an additive
+  /// read-modify-write of the note slot: it reads the day's most-recent
+  /// entry.json — the SAME record [readEntryForDay] selects (D028) — fills only
+  /// its previously-reserved `note` slot via `entryJsonWithNote`, and
+  /// re-persists it. schemaVersion stays 1 and every other field (captureId,
+  /// startedAt, frames, punctuality, missed) is left untouched, so a subsequent
+  /// [readEntryForDay] observes the note while the rest of the record
+  /// round-trips unchanged.
+  ///
+  /// A genuinely unknown folder (never listed) is a programming error and may
+  /// throw, matching [readEntryForDay]. The real adapter translates plugin
+  /// reach/write failures into typed storage errors at the boundary; the port
+  /// itself stays plugin-free.
+  Future<void> writeNoteForDay(String dayFolder, String note);
 }

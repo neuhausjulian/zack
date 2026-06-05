@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:saf_stream/saf_stream.dart';
 import 'package:saf_util/saf_util.dart';
@@ -162,6 +163,129 @@ class RealEntryReader implements EntryReader {
     return mostRecentParseable ?? DayEntry(dayFolder, DayState.unknown, null);
   }
 
+  @override
+  Future<void> writeNoteForDay(String dayFolder, String note) async {
+    // Resolve the stored tree; its absence is the "no folder picked" state,
+    // signalled with the same typed error the write seam uses.
+    final treeUri = await _store.readTreeUri();
+    if (treeUri == null) {
+      throw const StorageNoFolderPicked('no SAF tree URI persisted');
+    }
+
+    // Verify WRITE reachability before touching the file — a note write
+    // performs a write, so checkWrite:true (NOT checkRead, MEM043): the correct
+    // unreachable signal here is a missing WRITE grant. Translate false to the
+    // typed unreachable error so a future agent can localize a revoked-grant
+    // fault distinctly from a write I/O fault below.
+    final reachable =
+        await _safUtil.hasPersistedPermission(treeUri, checkWrite: true);
+    if (!reachable) {
+      throw StorageFolderUnreachable(
+        'no persisted write permission for tree $treeUri',
+      );
+    }
+
+    // Resolve the day directory under the stored tree. A null child means the
+    // folder was never listed / no longer exists — a programming error, kept
+    // visible as a StateError to match readEntryForDay and FakeEntryReader.
+    final dayDir = await _safUtil.child(treeUri, <String>[dayFolder]);
+    if (dayDir == null) {
+      throw StateError('unknown day folder: $dayFolder');
+    }
+
+    // Select the SAME most-recent commit marker readEntryForDay would render
+    // (D028: a real capture wins over a same-day missed marker), so the note is
+    // written onto the record the detail view is showing.
+    final selected = await _selectMarker(dayDir.uri);
+    if (selected == null) {
+      // No parseable commit marker to attach a note to — the day has no record
+      // (empty/interrupted/corrupt). A programming error from the write path's
+      // perspective: the caller is noting a day with no entry to note.
+      throw StateError('no writable entry.json for day folder: $dayFolder');
+    }
+
+    // Additive fill of the note slot, then re-persist over the SAME child name
+    // so the write targets the existing entry.json. overwrite:true is required
+    // (D-confirmed): overwrite:false generates a NEW name and would orphan a
+    // duplicate entry.json. The map is copied (entryJsonWithNote), never
+    // mutated in place. Any writeFileBytes failure becomes the typed write so a
+    // write I/O fault is localizable, distinct from the unreachable case above.
+    final updated = entryJsonWithNote(selected.map, note);
+    final bytes = utf8.encode(
+      const JsonEncoder.withIndent('  ').convert(updated),
+    );
+    try {
+      await _safStream.writeFileBytes(
+        dayDir.uri,
+        selected.name,
+        'application/json',
+        Uint8List.fromList(bytes),
+        overwrite: true,
+      );
+    } on Object catch (error) {
+      throw StorageWriteFailed(
+        'failed to write note for $dayFolder/${selected.name}: $error',
+      );
+    }
+  }
+
+  /// Selects the most-recent commit marker for the day dir at [dayDirUri] using
+  /// the same D028 rule as [readEntryForDay] — real-capture-wins, else the
+  /// most-recent parseable record — and returns its on-disk child name
+  /// alongside the decoded raw map (as a [_SelectedMarker]), or null when no
+  /// candidate parses.
+  ///
+  /// Sharing this selection with [readEntryForDay]'s semantics guarantees a
+  /// note is written onto the SAME record the detail view renders, so the write
+  /// target never drifts from the read target.
+  Future<_SelectedMarker?> _selectMarker(String dayDirUri) async {
+    final children = await _safUtil.list(dayDirUri);
+    final markers = [
+      for (final child in children)
+        if (!child.isDir && child.name.endsWith(_entryJsonSuffix)) child,
+    ];
+    if (markers.isEmpty) {
+      return null;
+    }
+    // Descending name == descending chronological; prefer the first real
+    // (non-empty frames) capture, else fall back to the most-recent parseable.
+    markers.sort((a, b) => b.name.compareTo(a.name));
+    _SelectedMarker? fallback;
+    for (final marker in markers) {
+      final map = await _tryReadRaw(marker.uri);
+      if (map == null) {
+        continue; // corrupt/unreadable candidate — skip, stay isolated.
+      }
+      final parsed = _tryParse(map);
+      if (parsed != null && parsed.frames.isNotEmpty) {
+        return _SelectedMarker(marker.name, map);
+      }
+      fallback ??= _SelectedMarker(marker.name, map);
+    }
+    return fallback;
+  }
+
+  /// Reads and decodes one entry.json candidate at [uri] into its raw JSON map,
+  /// returning null on any read/decode failure (so the caller skips it).
+  Future<Map<String, dynamic>?> _tryReadRaw(String uri) async {
+    try {
+      final bytes = await _safStream.readFileBytes(uri);
+      final decoded = jsonDecode(utf8.decode(bytes));
+      return decoded as Map<String, dynamic>;
+    } on Object {
+      return null;
+    }
+  }
+
+  /// Parses [map] into [EntryJsonData], returning null on any parse failure.
+  EntryJsonData? _tryParse(Map<String, dynamic> map) {
+    try {
+      return entryJsonParse(map);
+    } on Object {
+      return null;
+    }
+  }
+
   /// Reads and parses one entry.json candidate at [uri], returning the parsed
   /// record or null on ANY read/decode/parse failure.
   ///
@@ -183,4 +307,18 @@ class RealEntryReader implements EntryReader {
       return null;
     }
   }
+}
+
+/// The commit marker [RealEntryReader.writeNoteForDay] selected to attach a
+/// note to: its on-disk child [name] (reused as the write target so overwrite
+/// hits the existing file) and the decoded raw entry.json [map] the additive
+/// note fill is applied to.
+class _SelectedMarker {
+  const _SelectedMarker(this.name, this.map);
+
+  /// The selected entry.json child filename under the day dir.
+  final String name;
+
+  /// The decoded raw entry.json map of the selected marker.
+  final Map<String, dynamic> map;
 }

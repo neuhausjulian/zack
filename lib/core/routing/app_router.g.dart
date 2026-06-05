@@ -83,7 +83,7 @@ String _$onboardingCompletedHash() =>
 /// target (M004's notification tap) pointing at the same screen, so the
 /// deep-link wiring needs no navigation refactor later.
 ///
-/// `/onboarding` renders [OnboardingScreen] (R013). A top-level [redirect]
+/// `/onboarding` renders [OnboardingScreen] (R013). A top-level `redirect`
 /// reads the resolved [onboardingCompletedProvider] flag:
 ///   * while the flag future is still pending, `/` renders a neutral centered
 ///     spinner ([_SplashScreen]) — no redirect, so there is no flicker between
@@ -110,7 +110,7 @@ final appRouterProvider = AppRouterProvider._();
 /// target (M004's notification tap) pointing at the same screen, so the
 /// deep-link wiring needs no navigation refactor later.
 ///
-/// `/onboarding` renders [OnboardingScreen] (R013). A top-level [redirect]
+/// `/onboarding` renders [OnboardingScreen] (R013). A top-level `redirect`
 /// reads the resolved [onboardingCompletedProvider] flag:
 ///   * while the flag future is still pending, `/` renders a neutral centered
 ///     spinner ([_SplashScreen]) — no redirect, so there is no flicker between
@@ -137,7 +137,7 @@ final class AppRouterProvider
   /// target (M004's notification tap) pointing at the same screen, so the
   /// deep-link wiring needs no navigation refactor later.
   ///
-  /// `/onboarding` renders [OnboardingScreen] (R013). A top-level [redirect]
+  /// `/onboarding` renders [OnboardingScreen] (R013). A top-level `redirect`
   /// reads the resolved [onboardingCompletedProvider] flag:
   ///   * while the flag future is still pending, `/` renders a neutral centered
   ///     spinner ([_SplashScreen]) — no redirect, so there is no flicker between

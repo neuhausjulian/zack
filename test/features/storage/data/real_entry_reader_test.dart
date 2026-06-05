@@ -16,7 +16,9 @@ import 'package:saf_util/saf_util_platform_interface.dart';
 import 'package:zack/features/capture/domain/camera_lens.dart';
 import 'package:zack/features/capture/domain/capture_record.dart';
 import 'package:zack/features/storage/data/real_entry_reader.dart';
+import 'package:zack/features/storage/domain/entry_json.dart';
 import 'package:zack/features/storage/domain/entry_reader.dart';
+import 'package:zack/features/storage/domain/entry_repository.dart';
 
 import 'fake_entry_reader.dart';
 import 'fake_picked_tree_store.dart';
@@ -81,6 +83,15 @@ class _FakeSafStreamPlatform extends SafStreamPlatform
   /// per marker; reading an absent uri throws to model a missing file.
   final Map<String, Uint8List> bytesByUri = <String, Uint8List>{};
 
+  /// Captured `writeFileBytes` calls, in order, so a note-write test can assert
+  /// the adapter targeted the right
+  /// `(treeUri, fileName, mime, bytes, overwrite)`.
+  final List<_WriteCall> writeCalls = <_WriteCall>[];
+
+  /// When true, `writeFileBytes` throws to model a mid-write I/O failure the
+  /// adapter must translate into the typed StorageWriteFailed error.
+  bool throwOnWrite = false;
+
   @override
   Future<Uint8List> readFileBytes(String uri, {int? start, int? count}) async {
     final bytes = bytesByUri[uri];
@@ -89,6 +100,40 @@ class _FakeSafStreamPlatform extends SafStreamPlatform
     }
     return bytes;
   }
+
+  @override
+  Future<SafNewFile> writeFileBytes(
+    String treeUri,
+    String fileName,
+    String mime,
+    Uint8List data, {
+    bool? overwrite,
+  }) async {
+    writeCalls.add(
+      _WriteCall(treeUri, fileName, mime, data, overwrite: overwrite),
+    );
+    if (throwOnWrite) {
+      throw Exception('forced write failure');
+    }
+    return SafNewFile(Uri.parse('$treeUri/$fileName'), fileName);
+  }
+}
+
+/// One captured `writeFileBytes` invocation for note-write assertions.
+class _WriteCall {
+  const _WriteCall(
+    this.treeUri,
+    this.fileName,
+    this.mime,
+    this.data, {
+    required this.overwrite,
+  });
+
+  final String treeUri;
+  final String fileName;
+  final String mime;
+  final Uint8List data;
+  final bool? overwrite;
 }
 
 /// Builds a [SafDocumentFile] with the fields `list()` returns; defaults to a
@@ -352,5 +397,227 @@ void main() {
     expect(entry.entry, isNotNull);
     expect(entry.entry!.captureId, 'cap-real');
     expect(entry.entry!.frames, isNotEmpty);
+  });
+
+  test(
+      'writeNoteForDay fills the note slot additively and re-persists over the '
+      'existing _entry.json child (overwrite:true, application/json)', () async {
+    // A has-photo day whose entry.json the adapter must read, note-fill, and
+    // write back over the SAME child name.
+    final record = CaptureRecord(
+      captureId: 'cap-note',
+      startedAt: DateTime.utc(2026, 6, 4, 14, 30, 12),
+      frames: <CapturedFrame>[
+        CapturedFrame(
+          lens: CameraLens.back,
+          filePath: '/tmp/back.jpg',
+          capturedAt: DateTime.utc(2026, 6, 4, 14, 30, 12),
+        ),
+        CapturedFrame(
+          lens: CameraLens.front,
+          filePath: '/tmp/front.jpg',
+          capturedAt: DateTime.utc(2026, 6, 4, 14, 30, 13),
+        ),
+      ],
+    );
+    const markerName = '2026-06-04_14-30-12_0000_entry.json';
+    seedMarker(markerName, fakeHasPhotoDay(record));
+    final reader = buildReader();
+
+    await reader.writeNoteForDay('2026-06-04', 'a quiet morning');
+
+    // Exactly one write, targeting the day dir uri with the EXISTING child name
+    // so overwrite hits the real file (not a generated duplicate).
+    expect(fakeStream.writeCalls, hasLength(1));
+    final call = fakeStream.writeCalls.single;
+    expect(call.treeUri, 'content://tree/day');
+    expect(call.fileName, markerName);
+    expect(call.mime, 'application/json');
+    expect(call.overwrite, isTrue);
+
+    // The written bytes decode + parse to the SAME record with ONLY the note
+    // filled: note observable, schemaVersion/captureId/frames unchanged.
+    final written = entryJsonParse(
+      jsonDecode(utf8.decode(call.data)) as Map<String, dynamic>,
+    );
+    expect(entryJsonNote(written), 'a quiet morning');
+    expect(written.schemaVersion, entryJsonSchemaVersion);
+    expect(written.captureId, 'cap-note');
+    expect(written.frames, hasLength(2));
+    expect(written.frames[0].lens, CameraLens.back);
+    expect(written.frames[1].lens, CameraLens.front);
+  });
+
+  test(
+      'writeNoteForDay (D028) writes onto the real capture, not a later missed '
+      'marker, reusing that real capture child name', () async {
+    // Same multi-capture shape as the read D028 test: a LATER missed marker and
+    // an EARLIER real capture. The note must land on the real capture's file.
+    seedMarker(
+      '2026-06-04_16-00-00_0000_entry.json',
+      fakeUnansweredDay(DateTime.utc(2026, 6, 4, 16)),
+    );
+    final record = CaptureRecord(
+      captureId: 'cap-real',
+      startedAt: DateTime.utc(2026, 6, 4, 9),
+      frames: <CapturedFrame>[
+        CapturedFrame(
+          lens: CameraLens.back,
+          filePath: '/tmp/back.jpg',
+          capturedAt: DateTime.utc(2026, 6, 4, 9),
+        ),
+        CapturedFrame(
+          lens: CameraLens.front,
+          filePath: '/tmp/front.jpg',
+          capturedAt: DateTime.utc(2026, 6, 4, 9, 0, 1),
+        ),
+      ],
+    );
+    const realMarkerName = '2026-06-04_09-00-00_0000_entry.json';
+    seedMarker(realMarkerName, fakeHasPhotoDay(record));
+    final reader = buildReader();
+
+    await reader.writeNoteForDay('2026-06-04', 'real capture note');
+
+    final call = fakeStream.writeCalls.single;
+    // Wrote over the real capture's child, not the later missed marker.
+    expect(call.fileName, realMarkerName);
+    final written = entryJsonParse(
+      jsonDecode(utf8.decode(call.data)) as Map<String, dynamic>,
+    );
+    expect(written.captureId, 'cap-real');
+    expect(entryJsonNote(written), 'real capture note');
+  });
+
+  test('writeNoteForDay checks WRITE reachability (checkWrite:true)', () async {
+    // The note write performs a write, so the adapter must reachability-check
+    // with checkWrite — surfacing a missing WRITE grant as the unreachable
+    // typed error, distinct from a read-grant check.
+    seedMarker(
+      '2026-06-04_10-00-00_0000_entry.json',
+      fakeHasPhotoDay(
+        CaptureRecord(
+          captureId: 'cap-x',
+          startedAt: DateTime.utc(2026, 6, 4, 10),
+          frames: <CapturedFrame>[
+            CapturedFrame(
+              lens: CameraLens.back,
+              filePath: '/tmp/back.jpg',
+              capturedAt: DateTime.utc(2026, 6, 4, 10),
+            ),
+            CapturedFrame(
+              lens: CameraLens.front,
+              filePath: '/tmp/front.jpg',
+              capturedAt: DateTime.utc(2026, 6, 4, 10, 0, 1),
+            ),
+          ],
+        ),
+      ),
+    );
+    fakeUtil.hasPermission = false;
+    final reader = buildReader();
+
+    await expectLater(
+      () => reader.writeNoteForDay('2026-06-04', 'n'),
+      throwsA(isA<StorageFolderUnreachable>()),
+    );
+    // No write attempted once unreachable.
+    expect(fakeStream.writeCalls, isEmpty);
+  });
+
+  test('writeNoteForDay surfaces a write failure as StorageWriteFailed',
+      () async {
+    seedMarker(
+      '2026-06-04_11-00-00_0000_entry.json',
+      fakeHasPhotoDay(
+        CaptureRecord(
+          captureId: 'cap-y',
+          startedAt: DateTime.utc(2026, 6, 4, 11),
+          frames: <CapturedFrame>[
+            CapturedFrame(
+              lens: CameraLens.back,
+              filePath: '/tmp/back.jpg',
+              capturedAt: DateTime.utc(2026, 6, 4, 11),
+            ),
+            CapturedFrame(
+              lens: CameraLens.front,
+              filePath: '/tmp/front.jpg',
+              capturedAt: DateTime.utc(2026, 6, 4, 11, 0, 1),
+            ),
+          ],
+        ),
+      ),
+    );
+    fakeStream.throwOnWrite = true;
+    final reader = buildReader();
+
+    await expectLater(
+      () => reader.writeNoteForDay('2026-06-04', 'n'),
+      throwsA(isA<StorageWriteFailed>()),
+    );
+  });
+
+  test('writeNoteForDay throws StateError for an unlisted folder', () async {
+    // child() returns null: the day was never listed. A programming error,
+    // kept visible — matching readEntryForDay and FakeEntryReader.
+    fakeUtil.childResult = null;
+    final reader = buildReader();
+
+    await expectLater(
+      () => reader.writeNoteForDay('2099-01-01', 'n'),
+      throwsStateError,
+    );
+  });
+
+  test(
+      'FakeEntryReader.writeNoteForDay makes the note observable via a '
+      'follow-up readEntryForDay', () async {
+    // The fake mirrors the real adapter's additive note write-back so S04 can
+    // assert note round-tripping entirely under the VM.
+    final reader = FakeEntryReader(<String, Map<String, dynamic>>{
+      '2026-06-04': fakeHasPhotoDay(
+        CaptureRecord(
+          captureId: 'cap-fake',
+          startedAt: DateTime.utc(2026, 6, 4, 12),
+          frames: <CapturedFrame>[
+            CapturedFrame(
+              lens: CameraLens.back,
+              filePath: '/tmp/back.jpg',
+              capturedAt: DateTime.utc(2026, 6, 4, 12),
+            ),
+            CapturedFrame(
+              lens: CameraLens.front,
+              filePath: '/tmp/front.jpg',
+              capturedAt: DateTime.utc(2026, 6, 4, 12, 0, 1),
+            ),
+          ],
+        ),
+      ),
+    });
+
+    // Note starts unset.
+    expect(entryJsonNote((await reader.readEntryForDay('2026-06-04')).entry!),
+        isNull);
+
+    await reader.writeNoteForDay('2026-06-04', 'observed via read-back');
+
+    final after = await reader.readEntryForDay('2026-06-04');
+    expect(after.state, DayState.hasPhoto);
+    expect(entryJsonNote(after.entry!), 'observed via read-back');
+    // The rest of the record is untouched by the additive fill.
+    expect(after.entry!.captureId, 'cap-fake');
+    expect(after.entry!.frames, hasLength(2));
+  });
+
+  test('FakeEntryReader.writeNoteForDay throws StateError for an unlisted '
+      'folder', () async {
+    final reader = FakeEntryReader(<String, Map<String, dynamic>>{
+      '2026-06-04': fakeNoPhotoDay(DateTime.utc(2026, 6, 4)),
+    });
+
+    await expectLater(
+      () => reader.writeNoteForDay('2099-01-01', 'n'),
+      throwsStateError,
+    );
   });
 }

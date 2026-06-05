@@ -57,6 +57,20 @@ class FakeEntryReader implements EntryReader {
       return DayEntry(dayFolder, DayState.unknown, null);
     }
   }
+
+  @override
+  Future<void> writeNoteForDay(String dayFolder, String note) async {
+    final raw = _days[dayFolder];
+    if (raw == null) {
+      // An unlisted folder is a programming error, matching readEntryForDay.
+      throw StateError('unknown day folder: $dayFolder');
+    }
+    // Additive read-modify-write of the note slot: fill only `note` via the
+    // production helper (no in-place mutation) and store the result back, so a
+    // follow-up readEntryForDay / entryJsonNote observes the written note while
+    // the rest of the record is untouched. Mirrors the real adapter's seam.
+    _days[dayFolder] = entryJsonWithNote(raw, note);
+  }
 }
 
 /// Builds a has-photo raw entry.json map (non-empty frames) from [record].
