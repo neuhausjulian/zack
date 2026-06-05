@@ -93,6 +93,19 @@ class FakeEntryReader implements EntryReader {
     // neutral placeholder regardless of whether the folder is seeded.
     return _frameBytes[dayFolder]?[fileName];
   }
+
+  @override
+  Future<Uint8List?> readThumbnailBytes(
+    String dayFolder,
+    String fileName, {
+    int maxEdge = 256,
+  }) async {
+    // Returns the seeded frame bytes unchanged: the bytes are VM fixtures, not
+    // real JPEGs, so there is nothing to downscale — the real downscale is
+    // proven separately in jpeg_thumbnail_test.dart. null when unseeded,
+    // mirroring readFrameBytes' missing-frame placeholder path.
+    return _frameBytes[dayFolder]?[fileName];
+  }
 }
 
 /// An [EntryReader] test double that can be forced to throw on its write and
@@ -147,6 +160,21 @@ class ThrowingEntryReader implements EntryReader {
       throw StateError('forced frame-read failure for $dayFolder/$fileName');
     }
     return inner.readFrameBytes(dayFolder, fileName);
+  }
+
+  @override
+  Future<Uint8List?> readThumbnailBytes(
+    String dayFolder,
+    String fileName, {
+    int maxEdge = 256,
+  }) async {
+    // Shares the byte-read failure boundary with readFrameBytes: a thumbnail is
+    // read through the same SAF leg, so throwOnReadBytes forces both, letting a
+    // widget test drive the thumbnail-read failure path deterministically.
+    if (throwOnReadBytes) {
+      throw StateError('forced frame-read failure for $dayFolder/$fileName');
+    }
+    return inner.readThumbnailBytes(dayFolder, fileName, maxEdge: maxEdge);
   }
 }
 

@@ -146,4 +146,23 @@ abstract interface class EntryReader {
   /// (one [listDays] never yielded) is a programming error and may throw,
   /// matching [readEntryForDay].
   Future<Uint8List?> readFrameBytes(String dayFolder, String fileName);
+
+  /// Reads a downscaled thumbnail of the photo frame [fileName] under
+  /// [dayFolder], or null when the frame is missing/unreadable.
+  ///
+  /// S05's has-photo calendar cell renders a small thumbnail rather than the
+  /// full-res frame (R012): a full JPEG per cell is far too heavy across a
+  /// many-day tree. This mirrors [readFrameBytes] — it returns null on a
+  /// missing/unreadable frame so a cell degrades to a NEUTRAL placeholder, never
+  /// a throw — but the data adapter downscales the bytes (longer edge capped at
+  /// [maxEdge]) before returning them. The downscale itself is cosmetic: if it
+  /// fails the adapter degrades to the raw frame bytes rather than throwing, so
+  /// a bad thumbnail stays a quiet cell. A genuinely-unknown [dayFolder] (one
+  /// [listDays] never yielded) is a programming error and may throw, matching
+  /// [readFrameBytes].
+  Future<Uint8List?> readThumbnailBytes(
+    String dayFolder,
+    String fileName, {
+    int maxEdge = 256,
+  });
 }

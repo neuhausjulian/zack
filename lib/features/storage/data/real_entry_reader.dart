@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:saf_stream/saf_stream.dart';
 import 'package:saf_util/saf_util.dart';
+import 'package:zack/features/storage/data/jpeg_thumbnail.dart';
 import 'package:zack/features/storage/data/picked_tree_store.dart';
 import 'package:zack/features/storage/domain/entry_json.dart';
 import 'package:zack/features/storage/domain/entry_reader.dart';
@@ -259,6 +260,32 @@ class RealEntryReader implements EntryReader {
       return await _safStream.readFileBytes(child.uri);
     } on Object {
       return null;
+    }
+  }
+
+  @override
+  Future<Uint8List?> readThumbnailBytes(
+    String dayFolder,
+    String fileName, {
+    int maxEdge = 256,
+  }) async {
+    // Reuse the existing SAF byte-read seam: a missing/unreadable frame returns
+    // null exactly as readFrameBytes does, so the cell degrades to a neutral
+    // placeholder rather than throwing.
+    final bytes = await readFrameBytes(dayFolder, fileName);
+    if (bytes == null) {
+      return null;
+    }
+    // Downscale via the pure jpeg_thumbnail helper (the second sanctioned
+    // package:image importer, D033) — NOT package:image directly, so this read
+    // adapter's import surface stays SAF-only and seam_discipline stays green.
+    // The helper already degrades a failed downscale to passthrough; the extra
+    // try/catch here is belt-and-suspenders so any unexpected throw still leaves
+    // a heavy-but-valid raw frame rather than a crashed cell.
+    try {
+      return downscaleJpegToThumbnail(bytes, maxEdge: maxEdge);
+    } on Object {
+      return bytes;
     }
   }
 

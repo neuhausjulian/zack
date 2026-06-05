@@ -13,9 +13,10 @@ import 'package:zack/features/storage/domain/entry_repository.dart';
 /// camera cannot be assumed never to embed location -- so this decodes, drops
 /// the entire GPS IFD, and re-encodes rather than merely declining to add tags.
 ///
-/// This is the ONLY file in the app permitted to import `package:image`
-/// (single-plugin-import discipline, mirroring RealCameraPlatform under D009),
-/// so nothing else pulls the codec in.
+/// `package:image` is confined to {geo_exif_strip.dart, jpeg_thumbnail.dart}
+/// (D033): those two files are the only ones in the app permitted to import the
+/// codec (single-plugin-import discipline, mirroring RealCameraPlatform under
+/// D009), so nothing else pulls it in.
 ///
 /// Throws [GeoStripFailed] when the bytes do not decode as a JPEG or re-encode
 /// fails: the strip is a privacy guarantee, so a failure must be loud rather
