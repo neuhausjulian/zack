@@ -107,4 +107,84 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get onboardingFinishButton => 'Los geht\'s';
+
+  @override
+  String get onboardingSettingsHeading => 'Einstellungen';
+
+  @override
+  String get onboardingFolderSelectedLabel => 'Speicherordner ausgewählt';
+
+  @override
+  String get onboardingFolderNotSelectedLabel =>
+      'Noch kein Speicherordner ausgewählt';
+
+  @override
+  String get calendarScreenTitle => 'Tagebuch';
+
+  @override
+  String get calendarDayHasPhotoLabel => 'Tag mit Foto';
+
+  @override
+  String get calendarDayNoPhotoLabel => 'Kein Foto';
+
+  @override
+  String get calendarDayUnansweredLabel => 'Kein Eintrag';
+
+  @override
+  String get calendarDayUnknownLabel => 'Eintrag nicht verfügbar';
+
+  @override
+  String get calendarOpenCaptureLabel => 'Spontan';
+
+  @override
+  String get calendarCaptureTooltip => 'Spontan ein Foto machen';
+
+  @override
+  String get captureCloseLabel => 'Schliessen';
+
+  @override
+  String get captureShutterLabel => 'Foto aufnehmen';
+
+  @override
+  String get captureFirstFramePipLabel => 'Aufgenommenes Rückfoto';
+
+  @override
+  String get captureReviewKeepLabel => 'Behalten';
+
+  @override
+  String get captureReviewDeleteLabel => 'Löschen';
+
+  @override
+  String get captureReviewRetakeLabel => 'Wiederholen';
+
+  @override
+  String get dayDetailCloseLabel => 'Schliessen';
+
+  @override
+  String get dayDetailBackLabel => 'Zurück';
+
+  @override
+  String get dayDetailFullscreenLabel => 'Vollbild anzeigen';
+
+  @override
+  String get dayDetailFlipLabel => 'Fotos tauschen';
+
+  @override
+  String get dayDetailNoteHint => 'Notiz hinzufügen';
+
+  @override
+  String get dayDetailSaveNoteLabel => 'Notiz speichern';
+
+  @override
+  String get dayDetailNoteSavedLabel => 'Notiz gespeichert';
+
+  @override
+  String get dayDetailNoteSaveFailedLabel =>
+      'Notiz konnte nicht gespeichert werden. Erneut versuchen.';
+
+  @override
+  String get dayDetailNoPhotoLabel => 'Kein Foto für diesen Tag';
+
+  @override
+  String get dayDetailMissingFrameLabel => 'Foto nicht verfügbar';
 }

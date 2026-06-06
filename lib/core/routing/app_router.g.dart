@@ -76,14 +76,15 @@ String _$onboardingCompletedHash() =>
 
 /// Provides the application's [GoRouter], gated on first-run onboarding (D024).
 ///
-/// The home route (`/`) renders [CaptureScreen] so a returning install opens
-/// directly on the capture screen and its Spontan shutter — M002's "a user can
-/// trigger a capture" success criterion is reachable from boot, not only by
-/// forced navigation. `/capture` is retained as the explicit FR-16 deep-link
-/// target (M004's notification tap) pointing at the same screen, so the
-/// deep-link wiring needs no navigation refactor later.
+/// The home route (`/`) leads with the calendar: a returning install opens
+/// directly on [CalendarScreen], the diary's month-grid home surface (M005).
+/// Capture stays reachable from there (and elsewhere) via the explicit
+/// `/capture` route — retained as the FR-16 deep-link target (M004's
+/// notification tap) pointing at [CaptureScreen], so the deep-link wiring needs
+/// no navigation refactor and "a user can trigger a capture" remains reachable
+/// from boot via the calendar's capture affordance.
 ///
-/// `/onboarding` renders [OnboardingScreen] (R013). A top-level [redirect]
+/// `/onboarding` renders [OnboardingScreen] (R013). A top-level `redirect`
 /// reads the resolved [onboardingCompletedProvider] flag:
 ///   * while the flag future is still pending, `/` renders a neutral centered
 ///     spinner ([_SplashScreen]) — no redirect, so there is no flicker between
@@ -92,7 +93,7 @@ String _$onboardingCompletedHash() =>
 ///     redirected to `/onboarding`;
 ///   * once resolved `true` (completed install), `/onboarding` is redirected to
 ///     `/capture` so a finished user can never get stuck on onboarding, and `/`
-///     stays on [CaptureScreen].
+///     stays on [CalendarScreen].
 ///
 /// This provider `watch`es [onboardingCompletedProvider] so the router rebuilds
 /// the instant the flag resolves and the redirect re-runs against the now-known
@@ -103,14 +104,15 @@ final appRouterProvider = AppRouterProvider._();
 
 /// Provides the application's [GoRouter], gated on first-run onboarding (D024).
 ///
-/// The home route (`/`) renders [CaptureScreen] so a returning install opens
-/// directly on the capture screen and its Spontan shutter — M002's "a user can
-/// trigger a capture" success criterion is reachable from boot, not only by
-/// forced navigation. `/capture` is retained as the explicit FR-16 deep-link
-/// target (M004's notification tap) pointing at the same screen, so the
-/// deep-link wiring needs no navigation refactor later.
+/// The home route (`/`) leads with the calendar: a returning install opens
+/// directly on [CalendarScreen], the diary's month-grid home surface (M005).
+/// Capture stays reachable from there (and elsewhere) via the explicit
+/// `/capture` route — retained as the FR-16 deep-link target (M004's
+/// notification tap) pointing at [CaptureScreen], so the deep-link wiring needs
+/// no navigation refactor and "a user can trigger a capture" remains reachable
+/// from boot via the calendar's capture affordance.
 ///
-/// `/onboarding` renders [OnboardingScreen] (R013). A top-level [redirect]
+/// `/onboarding` renders [OnboardingScreen] (R013). A top-level `redirect`
 /// reads the resolved [onboardingCompletedProvider] flag:
 ///   * while the flag future is still pending, `/` renders a neutral centered
 ///     spinner ([_SplashScreen]) — no redirect, so there is no flicker between
@@ -119,7 +121,7 @@ final appRouterProvider = AppRouterProvider._();
 ///     redirected to `/onboarding`;
 ///   * once resolved `true` (completed install), `/onboarding` is redirected to
 ///     `/capture` so a finished user can never get stuck on onboarding, and `/`
-///     stays on [CaptureScreen].
+///     stays on [CalendarScreen].
 ///
 /// This provider `watch`es [onboardingCompletedProvider] so the router rebuilds
 /// the instant the flag resolves and the redirect re-runs against the now-known
@@ -130,14 +132,15 @@ final class AppRouterProvider
     with $Provider<GoRouter> {
   /// Provides the application's [GoRouter], gated on first-run onboarding (D024).
   ///
-  /// The home route (`/`) renders [CaptureScreen] so a returning install opens
-  /// directly on the capture screen and its Spontan shutter — M002's "a user can
-  /// trigger a capture" success criterion is reachable from boot, not only by
-  /// forced navigation. `/capture` is retained as the explicit FR-16 deep-link
-  /// target (M004's notification tap) pointing at the same screen, so the
-  /// deep-link wiring needs no navigation refactor later.
+  /// The home route (`/`) leads with the calendar: a returning install opens
+  /// directly on [CalendarScreen], the diary's month-grid home surface (M005).
+  /// Capture stays reachable from there (and elsewhere) via the explicit
+  /// `/capture` route — retained as the FR-16 deep-link target (M004's
+  /// notification tap) pointing at [CaptureScreen], so the deep-link wiring needs
+  /// no navigation refactor and "a user can trigger a capture" remains reachable
+  /// from boot via the calendar's capture affordance.
   ///
-  /// `/onboarding` renders [OnboardingScreen] (R013). A top-level [redirect]
+  /// `/onboarding` renders [OnboardingScreen] (R013). A top-level `redirect`
   /// reads the resolved [onboardingCompletedProvider] flag:
   ///   * while the flag future is still pending, `/` renders a neutral centered
   ///     spinner ([_SplashScreen]) — no redirect, so there is no flicker between
@@ -146,7 +149,7 @@ final class AppRouterProvider
   ///     redirected to `/onboarding`;
   ///   * once resolved `true` (completed install), `/onboarding` is redirected to
   ///     `/capture` so a finished user can never get stuck on onboarding, and `/`
-  ///     stays on [CaptureScreen].
+  ///     stays on [CalendarScreen].
   ///
   /// This provider `watch`es [onboardingCompletedProvider] so the router rebuilds
   /// the instant the flag resolves and the redirect re-runs against the now-known
@@ -184,4 +187,4 @@ final class AppRouterProvider
   }
 }
 
-String _$appRouterHash() => r'04ae5784e96b3b16093a0120b2030bb5bfeada48';
+String _$appRouterHash() => r'e2aa6d2a9d4df02d9f5d7550555a8ddc0f28cc27';

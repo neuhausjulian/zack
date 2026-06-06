@@ -6,20 +6,21 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zack/app.dart';
 import 'package:zack/features/capture/presentation/capture_controller.dart';
-import 'package:zack/features/capture/presentation/capture_screen.dart';
+import 'package:zack/features/diary/presentation/calendar_screen.dart';
 import 'package:zack/features/onboarding/data/onboarding_store_provider.dart';
+import 'package:zack/features/storage/data/entry_reader_provider.dart';
 import 'package:zack/l10n/gen/app_localizations.dart';
 
 import 'features/capture/data/fake_camera_platform.dart';
 import 'features/onboarding/data/fake_onboarding_store.dart';
+import 'features/storage/data/fake_entry_reader.dart';
 
 /// Boots the FULL assembled app — `ProviderScope` + [ZackApp] + go_router +
 /// theme + gen-l10n — and asserts that a cold launch lands directly on the
-/// capture screen with its Spontan shutter visible, in BOTH `en` and `de`
-/// (acceptance #4: integration-complete, both locales). This is the runtime
-/// proof that the composition root works AND that M002's "a user can trigger a
-/// capture" success criterion is reachable from boot — no forced navigation,
-/// no hidden photo button. It gates CI.
+/// calendar home surface with its localized title visible, in BOTH `en` and
+/// `de` (acceptance #4: integration-complete, both locales). This is the
+/// runtime proof that the composition root works AND that M005's calendar leads
+/// at `/` from a cold launch — no forced navigation. It gates CI.
 ///
 /// It runs on the Flutter **test VM** with no emulator (MEM006), so it lives
 /// under `test/` and is discovered by `fvm flutter test`. It deliberately does
@@ -28,13 +29,15 @@ import 'features/onboarding/data/fake_onboarding_store.dart';
 /// explicitly deferred. The full-app boot assertions below are the same
 /// integration contract, exercised on the host VM.
 ///
-/// The home route renders [CaptureScreen] for a completed install, whose
-/// `initState` opens the back preview through [cameraPlatformProvider]. That
-/// provider is overridden with a [FakeCameraPlatform] at boot scope so the
-/// assembled app has a hardware-free camera platform under the VM. The durable
-/// onboarding flag is overridden to completed (the realistic returning-install
-/// state) so the T03 first-run gate leaves `/` on capture rather than
-/// redirecting to onboarding.
+/// The home route renders [CalendarScreen] for a completed install, which reads
+/// persisted day-states through [entryReaderProvider]. That provider is
+/// overridden with an empty [FakeEntryReader] at boot scope so the assembled app
+/// resolves its month grid with no SAF/hardware under the VM;
+/// [cameraPlatformProvider] is still overridden with a [FakeCameraPlatform] so
+/// the `/capture` route (reachable from the calendar) has a hardware-free
+/// platform. The durable onboarding flag is overridden to completed (the
+/// realistic returning-install state) so the first-run gate leaves `/` on the
+/// calendar rather than redirecting to onboarding.
 Future<void> bootAppInLocale(WidgetTester tester, Locale locale) async {
   // Drive the device locale the app resolves against. MaterialApp.router
   // resolves against the ordered `locales` list, so set both the single and
@@ -54,8 +57,13 @@ Future<void> bootAppInLocale(WidgetTester tester, Locale locale) async {
     ProviderScope(
       overrides: [
         cameraPlatformProvider.overrideWithValue(fake),
-        // Boot as a completed install so the T03 first-run gate leaves `/` on
-        // capture; a fresh install would be redirected to onboarding. This
+        // The calendar home surface reads day-states through this seam; an empty
+        // fake resolves a neutral month grid with no SAF/hardware under the VM.
+        entryReaderProvider.overrideWithValue(
+          FakeEntryReader(const <String, Map<String, dynamic>>{}),
+        ),
+        // Boot as a completed install so the first-run gate leaves `/` on the
+        // calendar; a fresh install would be redirected to onboarding. This
         // returning-install state is the one this cold-launch contract targets.
         onboardingStoreProvider
             .overrideWithValue(FakeOnboardingStore(completed: true)),
@@ -65,30 +73,30 @@ Future<void> bootAppInLocale(WidgetTester tester, Locale locale) async {
   );
   await tester.pumpAndSettle();
 
-  // The composition root pumped straight to the capture screen on `/` — the
-  // photo button is reachable from a cold launch.
-  expect(find.byType(CaptureScreen), findsOneWidget);
+  // The composition root pumped straight to the calendar home surface on `/` —
+  // the diary leads from a cold launch.
+  expect(find.byType(CalendarScreen), findsOneWidget);
 
-  // The Spontan shutter resolved its ARB string and is visible on boot, proving
-  // the gen-l10n delegates resolved end-to-end inside the assembled app and the
-  // capture trigger is actually present (not just routable).
-  final context = tester.element(find.byType(CaptureScreen));
+  // The calendar title resolved its ARB string and is visible on boot, proving
+  // the gen-l10n delegates resolved end-to-end inside the assembled app. The
+  // AppBar title is "<calendarScreenTitle> · <monthLabel>", so match by prefix.
+  final context = tester.element(find.byType(CalendarScreen));
   expect(Localizations.localeOf(context), locale);
   expect(
-    find.text(AppLocalizations.of(context).captureSpontan),
+    find.textContaining(AppLocalizations.of(context).calendarScreenTitle),
     findsOneWidget,
   );
 }
 
-/// Boots the assembled app in [locale] and returns the Spontan shutter string
+/// Boots the assembled app in [locale] and returns the calendar title string
 /// resolved by the gen-l10n delegates for that locale (divergent DE/EN).
-Future<String> bootAndReadSpontanString(
+Future<String> bootAndReadCalendarTitle(
   WidgetTester tester,
   Locale locale,
 ) async {
   await bootAppInLocale(tester, locale);
-  final context = tester.element(find.byType(CaptureScreen));
-  return AppLocalizations.of(context).captureSpontan;
+  final context = tester.element(find.byType(CalendarScreen));
+  return AppLocalizations.of(context).calendarScreenTitle;
 }
 
 // S04-OWNED CONTRACT: this is the milestone's DE+EN boot-integration test, the
@@ -101,23 +109,21 @@ Future<String> bootAndReadSpontanString(
 // integration contract. Boot assertions only — no on-device automation here.
 void main() {
   group('App boot (full composition root)', () {
-    testWidgets('boots to the capture screen with the Spontan shutter (en)',
-        (tester) async {
+    testWidgets('boots to the calendar home surface (en)', (tester) async {
       await bootAppInLocale(tester, const Locale('en'));
     });
 
-    testWidgets('boots to the capture screen with the Spontan shutter (de)',
-        (tester) async {
+    testWidgets('boots to the calendar home surface (de)', (tester) async {
       await bootAppInLocale(tester, const Locale('de'));
     });
 
-    testWidgets('booted Spontan string differs between en and de',
+    testWidgets('booted calendar title differs between en and de',
         (tester) async {
       // Integration-level DE!=EN proof: boot the full app twice and assert the
-      // rendered Spontan string genuinely diverges per locale (real
+      // rendered calendar title genuinely diverges per locale (real
       // translation, not the EN template fallback).
-      final en = await bootAndReadSpontanString(tester, const Locale('en'));
-      final de = await bootAndReadSpontanString(tester, const Locale('de'));
+      final en = await bootAndReadCalendarTitle(tester, const Locale('en'));
+      final de = await bootAndReadCalendarTitle(tester, const Locale('de'));
       expect(en, isNot(equals(de)));
     });
   });

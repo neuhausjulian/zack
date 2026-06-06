@@ -34,6 +34,12 @@ sealed class CaptureState with _$CaptureState {
   /// A capture is in progress on [lens] (back first, then front).
   const factory CaptureState.capturing(CameraLens lens) = CaptureCapturing;
 
+  /// The interactive two-step shutter (M005 UAT round 3): the back frame has
+  /// been captured ([firstFrame]) and is shown minimized in a PiP corner while
+  /// the live FRONT preview fills the screen, awaiting the second shutter tap.
+  const factory CaptureState.awaitingSecond(CapturedFrame firstFrame) =
+      CaptureAwaitingSecond;
+
   /// The sequence completed, producing [record].
   const factory CaptureState.captured(CaptureRecord record) = CaptureCaptured;
 
@@ -45,6 +51,16 @@ sealed class CaptureState with _$CaptureState {
 
   /// The record was durably persisted, producing [entry].
   const factory CaptureState.persisted(PersistedEntry entry) = CapturePersisted;
+
+  /// The pair was captured AND durably persisted, and is now under REVIEW
+  /// (M005 UAT round 3): the finished pair is shown with keep / delete / retake.
+  /// [entry] is the on-disk record (for delete addressing); [record] carries
+  /// the captured frames so the review can show them. "keep" is the default
+  /// (the pair is already saved); "delete" and "retake" remove it from disk.
+  const factory CaptureState.reviewing(
+    PersistedEntry entry,
+    CaptureRecord record,
+  ) = CaptureReviewing;
 
   /// Persist needs a destination folder first; [pendingRecord] is held so the
   /// write can be retried after the user picks one (maps from

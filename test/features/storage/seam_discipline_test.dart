@@ -24,9 +24,17 @@ void main() {
     'package:saf_util': {
       'lib/features/storage/data/real_entry_repository.dart',
       'lib/features/storage/data/saf_folder_picker_impl.dart',
+      // S02: the production read adapter. SAF document-tree listing/child
+      // resolution for reads is confined here, the read-side sibling of the
+      // write adapter — never leaking into the calendar/detail views.
+      'lib/features/storage/data/real_entry_reader.dart',
     },
     'package:saf_stream': {
       'lib/features/storage/data/real_entry_repository.dart',
+      // S02: photo/entry.json byte reads (readFileBytes) live only in the read
+      // adapter, the single boundary where SAF read failures become neutral
+      // DayState values.
+      'lib/features/storage/data/real_entry_reader.dart',
     },
     'package:shared_preferences': {
       'lib/features/storage/data/shared_prefs_picked_tree_store.dart',
@@ -49,6 +57,9 @@ void main() {
   // plugins from these subtrees is a seam violation.
   const pluginFreeSubtrees = <String>[
     'lib/features/capture/',
+    // S03: the calendar/detail diary UI reads day-states only through the
+    // entryReaderProvider seam, never the SAF/prefs plugins directly.
+    'lib/features/diary/presentation/',
     'lib/features/storage/domain/',
     'lib/features/scheduling/domain/',
     'lib/features/notifications/domain/',

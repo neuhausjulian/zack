@@ -271,6 +271,162 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Get started'**
   String get onboardingFinishButton;
+
+  /// Heading for the settings block on the onboarding summary step that gathers the geo-tag preference and the storage folder (moved out of the capture screen in M005, since there is no dedicated settings section yet).
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get onboardingSettingsHeading;
+
+  /// Neutral confirmation shown on the onboarding settings block once a storage folder has been picked. Factual, never alarm-styled.
+  ///
+  /// In en, this message translates to:
+  /// **'Storage folder selected'**
+  String get onboardingFolderSelectedLabel;
+
+  /// Neutral status shown on the onboarding settings block when no storage folder has been picked yet; picking is optional here because a capture still falls back to the in-capture folder prompt. Never alarm-styled or blaming.
+  ///
+  /// In en, this message translates to:
+  /// **'No storage folder selected yet'**
+  String get onboardingFolderNotSelectedLabel;
+
+  /// AppBar/screen title for the / month-grid calendar home surface (S03). Diverges EN ('Diary') vs DE ('Tagebuch') intentionally — this is the boot-proof key whose DE!=EN difference the S03 boot-from-/ test asserts to prove locale resolution (R004/MEM017).
+  ///
+  /// In en, this message translates to:
+  /// **'Diary'**
+  String get calendarScreenTitle;
+
+  /// Neutral Semantics label for a calendar day cell in DayState.hasPhoto (the entry.json parsed with a real back+front capture). Tone is neutral and factual, never failure or blame (see DayState doc).
+  ///
+  /// In en, this message translates to:
+  /// **'Day with photo'**
+  String get calendarDayHasPhotoLabel;
+
+  /// Neutral Semantics label for a calendar day cell in DayState.noPhoto (a day folder with no valid capture). Neutral, not a failure state — an empty day is simply an empty day (see DayState doc).
+  ///
+  /// In en, this message translates to:
+  /// **'No photo'**
+  String get calendarDayNoPhotoLabel;
+
+  /// Neutral Semantics label for a calendar day cell in DayState.unanswered (a scheduled prompt that rolled over unanswered). Neutral, never blaming — a missed prompt is not the user's fault (see DayState doc).
+  ///
+  /// In en, this message translates to:
+  /// **'No entry'**
+  String get calendarDayUnansweredLabel;
+
+  /// Neutral Semantics label for a calendar day cell in DayState.unknown (the entry.json could not be parsed/corrupt). Rendered neutrally rather than as an error so one bad day never blanks the grid; an unparseable record is not the user's fault (see DayState doc).
+  ///
+  /// In en, this message translates to:
+  /// **'Entry unavailable'**
+  String get calendarDayUnknownLabel;
+
+  /// Label for the capture affordance on the calendar app bar that keeps /capture reachable from the home surface (S03 boot reachability). Mirrors the captureSpontan wording but kept as a distinct key so the calendar affordance can diverge from the shutter button independently.
+  ///
+  /// In en, this message translates to:
+  /// **'Capture now'**
+  String get calendarOpenCaptureLabel;
+
+  /// Tooltip for the camera button in the calendar app bar that opens the capture screen for a spontaneous photo. Fuller than calendarOpenCaptureLabel, since the camera button now replaces the in-screen shutter as the primary entry point to capture (DE: 'Spontan ein Foto machen').
+  ///
+  /// In en, this message translates to:
+  /// **'Take a spontaneous photo'**
+  String get calendarCaptureTooltip;
+
+  /// Accessibility/tooltip label for the X close button in the top corner of the capture screen that returns to the calendar home surface.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get captureCloseLabel;
+
+  /// Accessibility label for the circular shutter button at the bottom of the capture screen that runs the dual-camera capture. Replaces the former extended 'Spontan' shutter as a centered round camera-icon button.
+  ///
+  /// In en, this message translates to:
+  /// **'Take photo'**
+  String get captureShutterLabel;
+
+  /// Accessibility label for the picture-in-picture thumbnail of the already-captured back frame shown in the corner while the live front preview fills the screen during the interactive two-step capture (M005 UAT round 3).
+  ///
+  /// In en, this message translates to:
+  /// **'Captured back photo'**
+  String get captureFirstFramePipLabel;
+
+  /// Label for the primary review action that keeps the just-captured pair (it is already saved) and returns to the capture screen idle state (M005 UAT round 3).
+  ///
+  /// In en, this message translates to:
+  /// **'Keep'**
+  String get captureReviewKeepLabel;
+
+  /// Label for the review action that deletes the just-captured pair from disk (both photos + entry.json) and returns to idle (M005 UAT round 3).
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get captureReviewDeleteLabel;
+
+  /// Label for the review action that deletes the just-captured pair from disk and restarts a fresh two-step capture (M005 UAT round 3).
+  ///
+  /// In en, this message translates to:
+  /// **'Retake'**
+  String get captureReviewRetakeLabel;
+
+  /// Accessibility/tooltip label for the X close button on the day-detail screen (S04) that returns to the calendar home surface. Reused as the close affordance inside the fullscreen photo view.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get dayDetailCloseLabel;
+
+  /// Accessibility/tooltip label for the back arrow in the top-left of the day-detail screen app bar that returns to the calendar.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get dayDetailBackLabel;
+
+  /// Accessibility/tooltip label for the fullscreen button in the top-right of the day-detail screen app bar (has-photo days), which opens the frames in an immersive fullscreen view.
+  ///
+  /// In en, this message translates to:
+  /// **'View fullscreen'**
+  String get dayDetailFullscreenLabel;
+
+  /// Accessibility label for the picture-in-picture inset affordance on the day-detail flip-card (S04); tapping the inset swaps which lens's frame is shown large.
+  ///
+  /// In en, this message translates to:
+  /// **'Swap photos'**
+  String get dayDetailFlipLabel;
+
+  /// Hint text shown in the empty note editor TextField on the day-detail screen (S04), inviting the user to add a free-text note for the day.
+  ///
+  /// In en, this message translates to:
+  /// **'Add a note'**
+  String get dayDetailNoteHint;
+
+  /// Label for the button that saves the edited note back through the EntryReader write seam on the day-detail screen (S04).
+  ///
+  /// In en, this message translates to:
+  /// **'Save note'**
+  String get dayDetailSaveNoteLabel;
+
+  /// Neutral confirmation shown after a note is successfully written back through the seam on the day-detail screen (S04).
+  ///
+  /// In en, this message translates to:
+  /// **'Note saved'**
+  String get dayDetailNoteSavedLabel;
+
+  /// Neutral, recoverable state shown when writing the note back through the seam failed on the day-detail screen (S04). Must stay neutral (R010 treatment, ZackColors.missed tone), never alarm-styled or red — mirrors captureStorageWriteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the note. Try again.'**
+  String get dayDetailNoteSaveFailedLabel;
+
+  /// Neutral panel message shown on the day-detail screen (S04) when the day has no photo (no-photo / unanswered / unknown state); the note editor stays available below it. Never a failure or blame state.
+  ///
+  /// In en, this message translates to:
+  /// **'No photo for this day'**
+  String get dayDetailNoPhotoLabel;
+
+  /// Neutral Semantics label for the missing-frame placeholder shown on the day-detail flip-card (S04) when a lens's frame bytes are null (missing/unreadable). Never alarm-styled — a missing frame is rendered as a calm placeholder, not an error.
+  ///
+  /// In en, this message translates to:
+  /// **'Photo unavailable'**
+  String get dayDetailMissingFrameLabel;
 }
 
 class _AppLocalizationsDelegate

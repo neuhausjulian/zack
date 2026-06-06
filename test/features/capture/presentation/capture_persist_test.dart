@@ -161,7 +161,7 @@ void main() {
   group('CaptureScreen persist flow (routed end-to-end under fakes)', () {
     testWidgets(
         '(a) folder already set: capture writes back/front/entry.json through '
-        'the repo and reaches CapturePersisted', (tester) async {
+        'the repo and reaches CaptureReviewing', (tester) async {
       final camera = FakeCameraPlatform();
       addTearDown(() => camera.tempDir.deleteSync(recursive: true));
       final delegate = FakeEntryRepository();
@@ -193,7 +193,7 @@ void main() {
       // The state machine landed on the durably-persisted terminal arm.
       expect(
         container.read(captureControllerProvider),
-        isA<CapturePersisted>(),
+        isA<CaptureReviewing>(),
       );
 
       // The repo wrote the three-file day folder on real bytes: a timestamped
@@ -221,9 +221,14 @@ void main() {
         reason: 'entry.json non-empty',
       );
 
-      // The screen rebuilt into the saved-confirmation terminal arm (the calm
-      // check glyph), proving the persisted state drives the UI.
-      expect(find.byIcon(Icons.check_circle_outline), findsOneWidget);
+      // The screen rebuilt into the REVIEW arm (M005 UAT round 3): the
+      // keep/delete/retake actions are shown, proving the persisted pair drives
+      // the review UI rather than a stuck confirmation.
+      final l10n =
+          AppLocalizations.of(tester.element(find.byType(CaptureScreen)));
+      expect(find.text(l10n.captureReviewKeepLabel), findsOneWidget);
+      expect(find.text(l10n.captureReviewDeleteLabel), findsOneWidget);
+      expect(find.text(l10n.captureReviewRetakeLabel), findsOneWidget);
     });
 
     testWidgets(
@@ -301,7 +306,7 @@ void main() {
       expect(treeStore.uri, 'content://granted/tree');
       expect(
         container.read(captureControllerProvider),
-        isA<CapturePersisted>(),
+        isA<CaptureReviewing>(),
       );
     });
 
@@ -357,8 +362,9 @@ void main() {
     });
 
     testWidgets(
-        '(d) geo default off: the geoEnabled handed to the repo is false; '
-        'toggling the Switch writes true', (tester) async {
+        '(d) geo default off: the geoEnabled handed to the repo is false '
+        '(the toggle itself now lives in onboarding, not the capture screen)',
+        (tester) async {
       final camera = FakeCameraPlatform();
       addTearDown(() => camera.tempDir.deleteSync(recursive: true));
       final delegate = FakeEntryRepository();
@@ -375,22 +381,11 @@ void main() {
         picker: FakeSafFolderPicker(),
         treeStore: FakePickedTreeStore(uri: 'content://already/picked'),
       );
-      final element = tester.element(find.byType(CaptureScreen));
-      final l10n = AppLocalizations.of(element);
 
-      // The idle toggle shows OFF by default until the stored preference
-      // (false) resolves, and flipping it writes true through the store.
-      final switchFinder = find.byType(Switch);
-      expect(switchFinder, findsOneWidget);
-      expect(tester.widget<Switch>(switchFinder).value, isFalse,
-          reason: 'off by default');
-      await tester.tap(find.text(l10n.captureGeoToggleLabel));
-      await tester.pump();
-      expect(geoStore.writes, contains(true), reason: 'toggle wrote true');
-
-      // Reset to off so the persist below proves the off-by-default flag wiring
-      // independent of the toggle above.
-      geoStore.enabled = false;
+      // The geo toggle moved to onboarding (M005): the capture screen no longer
+      // renders a Switch. The off-by-default geo wiring is still proven here by
+      // the flag the controller hands the repo on persist.
+      expect(find.byType(Switch), findsNothing);
 
       // Persist a real JPEG record: the flag the controller handed the repo is
       // false, because the store defaults off (R009/FR-36/FR-37), and the
@@ -404,7 +399,7 @@ void main() {
       await tester.pump();
       expect(
         container.read(captureControllerProvider),
-        isA<CapturePersisted>(),
+        isA<CaptureReviewing>(),
       );
       expect(repo.geoEnabledCalls, isNotEmpty);
       expect(repo.geoEnabledCalls.last, isFalse,

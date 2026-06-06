@@ -6,6 +6,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:zack/core/theme/app_primitives.dart';
 import 'package:zack/core/theme/app_theme.dart';
 import 'package:zack/features/capture/data/camera_platform.dart';
 import 'package:zack/features/capture/domain/camera_lens.dart';
@@ -14,26 +16,38 @@ import 'package:zack/features/capture/domain/capture_state.dart';
 import 'package:zack/features/capture/domain/storage_failure_kind.dart';
 import 'package:zack/features/capture/presentation/capture_controller.dart';
 import 'package:zack/features/capture/presentation/capture_missed_message.dart';
-import 'package:zack/features/storage/data/geo_tag_preference_store_provider.dart';
 import 'package:zack/features/storage/data/picked_tree_store_provider.dart';
 import 'package:zack/features/storage/data/saf_folder_picker_provider.dart';
 import 'package:zack/l10n/gen/app_localizations.dart';
 
-/// The user-facing `/capture` screen: dual front|back preview, a localized
-/// "Spontan" shutter that runs S01's `captureSequential()`, and a side-by-side
-/// unfiltered result view (FR-4/FR-11/FR-23, R002/R011/R013).
+/// The user-facing `/capture` screen: an INTERACTIVE two-step dual-camera
+/// shutter (M005 UAT round 3) over a single full-bleed live preview.
 ///
-/// It `switch`es over the [CaptureState] union watched from
-/// [captureControllerProvider] with no default arm, so the analyzer enforces
-/// exhaustiveness (MEM024). The live back preview is rendered through the
-/// opaque [CameraSession.buildPreview] seam (D009/MEM020/D011), so
-/// `package:camera` never reaches this widget — under the fake platform the
-/// seam resolves to a deterministic placeholder for VM widget tests.
+/// The flow:
+///   1. idle — the live BACK preview fills the screen with a centered circular
+///      shutter; tapping it captures the back frame (`captureFirst`).
+///   2. awaitingSecond — the back frame minimizes to a PiP corner (like the
+///      calendar's flip-card inset) while the live FRONT preview fills the
+///      screen; tapping the shutter captures the front frame (`captureSecond`),
+///      which assembles the back+front pair and persists it.
+///   3. reviewing — the finished pair is shown with three actions: keep (the
+///      default — the pair is already saved), delete (remove from disk), and
+///      retake (delete + restart). keep/delete/retake drive the controller's
+///      matching review action.
 ///
-/// Per D011 (single-active-controller) only the back camera owns a live
-/// preview session; the front slot is a static iconographic decoration. The
-/// screen — not the controller — owns the preview session, opening it in
-/// `initState` and releasing it in `dispose`.
+/// Failure surfaces are unchanged from prior rounds: a denied capture shows a
+/// neutral `CaptureMissed` message; the reactive no-folder / unreachable /
+/// write-failed states keep their neutral recoverable surfaces (R010), each
+/// with a retry that re-persists the held record without re-running the camera.
+///
+/// Per D011 (single-active-controller) only ONE live preview session is open at
+/// a time: the screen owns it, opening the BACK session while idle and swapping
+/// to a FRONT session when the flow enters awaitingSecond, releasing it once
+/// the flow leaves the live-preview phases. The preview is rendered through the
+/// opaque [CameraSession.buildPreview] seam (D009/MEM020), so `package:camera`
+/// never reaches this widget.
+///
+/// A leading close (X) returns to the calendar home.
 class CaptureScreen extends ConsumerStatefulWidget {
   /// Creates the capture screen.
   const CaptureScreen({super.key});
@@ -43,30 +57,46 @@ class CaptureScreen extends ConsumerStatefulWidget {
 }
 
 class _CaptureScreenState extends ConsumerState<CaptureScreen> {
-  /// The opened back-camera session whose [CameraSession.buildPreview] feeds
-  /// the live preview slot, or `null` until `initState`'s open completes (or
-  /// if it fails — the slot then stays on its placeholder).
-  CameraSession? _backSession;
+  /// The single live preview session (the lens depends on the flow phase): the
+  /// BACK camera while idle, the FRONT camera while awaiting the second frame.
+  /// Null until the first open completes, or if an open is denied (the slot
+  /// then shows its neutral placeholder).
+  CameraSession? _previewSession;
+
+  /// The lens [_previewSession] is currently open on, so a state transition can
+  /// tell whether the live preview already matches the phase or must be
+  /// swapped.
+  CameraLens? _previewLens;
 
   @override
   void initState() {
     super.initState();
-    unawaited(_openBackPreview());
+    // Idle leads with the back preview.
+    unawaited(_openPreview(CameraLens.back));
   }
 
-  Future<void> _openBackPreview() async {
-    // Best-effort: acquire the back session purely to render its preview. If it
-    // throws (e.g. permission denied), the preview slot keeps its placeholder;
-    // the actual capture path surfaces failures via the controller's
-    // CaptureMissed state, not here.
+  /// Opens a live preview session for [lens], disposing any prior session first
+  /// so only one camera is ever live (D011). Best-effort: a denied open leaves
+  /// the slot on its neutral placeholder -- the capture path surfaces denials
+  /// via the controller's CaptureMissed state, not here.
+  Future<void> _openPreview(CameraLens lens) async {
+    if (_previewLens == lens && _previewSession != null) {
+      return;
+    }
+    final prior = _previewSession;
+    _previewSession = null;
+    _previewLens = null;
+    unawaited(prior?.dispose());
     try {
-      final session =
-          await ref.read(cameraPlatformProvider).open(CameraLens.back);
+      final session = await ref.read(cameraPlatformProvider).open(lens);
       if (!mounted) {
         await session.dispose();
         return;
       }
-      setState(() => _backSession = session);
+      setState(() {
+        _previewSession = session;
+        _previewLens = lens;
+      });
     } on CameraPermissionDenied {
       // Leave the placeholder in place.
     } on CameraPermissionPermanentlyDenied {
@@ -74,64 +104,132 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
     }
   }
 
+  /// Releases the live preview session (when the flow leaves the live phases).
+  void _closePreview() {
+    final prior = _previewSession;
+    if (prior == null) {
+      return;
+    }
+    _previewSession = null;
+    _previewLens = null;
+    unawaited(prior.dispose());
+  }
+
   @override
   void dispose() {
-    // The screen owns the preview session, so it releases it here.
-    unawaited(_backSession?.dispose());
+    unawaited(_previewSession?.dispose());
     super.dispose();
+  }
+
+  /// Reconciles the live preview session with the controller [state]: a back
+  /// preview while idle, a front preview while awaiting the second frame, and
+  /// no live preview during capture/persist/review/failure phases.
+  void _syncPreview(CaptureState state) {
+    switch (state) {
+      case CaptureIdle():
+        unawaited(_openPreview(CameraLens.back));
+      case CaptureAwaitingSecond():
+        unawaited(_openPreview(CameraLens.front));
+      // During an in-flight snap/persist, the review, or any failure surface,
+      // no live preview is shown — release it so no camera stays live.
+      case CaptureCapturing():
+      case CapturePersisting():
+      case CaptureReviewing():
+      case CaptureCaptured():
+      case CapturePersisted():
+      case CaptureMissed():
+      case CaptureNeedsFolderPick():
+      case CaptureFolderUnreachable():
+      case CapturePersistFailed():
+        _closePreview();
+    }
+  }
+
+  void _back(BuildContext context) {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/');
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    // React to phase transitions to swap/release the live preview session.
+    ref.listen(captureControllerProvider, (_, next) => _syncPreview(next));
     final state = ref.watch(captureControllerProvider);
+    final notifier = ref.read(captureControllerProvider.notifier);
 
     return Scaffold(
-      appBar: AppBar(title: Text(l10n.captureScreenTitle)),
+      appBar: AppBar(
+        leading: IconButton(
+          icon: const Icon(Icons.close),
+          tooltip: l10n.captureCloseLabel,
+          onPressed: () => _back(context),
+        ),
+        title: Text(l10n.captureScreenTitle),
+      ),
       body: switch (state) {
-        CaptureIdle() => _IdleLayout(
+        // Idle: the live back preview behind the round shutter.
+        CaptureIdle() => _ShutterLayout(
             l10n: l10n,
-            backPreview: _backSession?.buildPreview(),
+            preview: _previewSession?.buildPreview(),
+            onShutter: () => unawaited(notifier.captureFirst()),
           ),
-        CaptureCapturing() => _PreviewLayout(
+        // Awaiting the second frame: live FRONT preview, the captured back
+        // frame minimized to a PiP corner, round shutter to capture the front.
+        CaptureAwaitingSecond(:final firstFrame) => _ShutterLayout(
             l10n: l10n,
-            backPreview: _backSession?.buildPreview(),
-            capturing: true,
+            preview: _previewSession?.buildPreview(),
+            pipFramePath: firstFrame.filePath,
+            onShutter: () => unawaited(notifier.captureSecond()),
           ),
-        CaptureCaptured(:final record) => _ResultLayout(
+        // A snap is in flight: the live preview behind a spinner (no shutter).
+        CaptureCapturing() => _ShutterLayout(
+            l10n: l10n,
+            preview: _previewSession?.buildPreview(),
+            busy: true,
+          ),
+        // The write is in flight: a calm centered spinner.
+        CapturePersisting() => const Center(
+            child: CircularProgressIndicator(),
+          ),
+        // The finished pair under review: both frames + keep / delete / retake.
+        CaptureReviewing(:final record) => _ReviewLayout(
             l10n: l10n,
             record: record,
+            onKeep: notifier.keepReviewed,
+            onDelete: () => unawaited(notifier.deleteReviewed()),
+            onRetake: () => unawaited(notifier.retakeReviewed()),
           ),
+        // Unreachable terminal states under the two-step flow (capture also
+        // routes to review), kept neutral: fall back to a calm result view.
+        CaptureCaptured(:final record) => _ReviewLayout(
+            l10n: l10n,
+            record: record,
+            onKeep: notifier.reset,
+            onDelete: notifier.reset,
+            onRetake: notifier.reset,
+          ),
+        CapturePersisted() => const _SavedConfirmation(),
         // S03's rich failure path: a localized, neutrally-styled message.
         CaptureMissed(:final reason) => Center(
             child: CaptureMissedMessage(reason: reason),
           ),
-        // The write is in flight: a calm centered spinner, no shutter.
-        CapturePersisting() => const Center(
-            child: CircularProgressIndicator(),
-          ),
-        // Durably saved. The persisted entry carries only relative SAF paths
-        // (not openable as dart:io Files), and the captured frames are not
-        // retained on this state, so we render a calm saved-confirmation
-        // rather than re-show the frames. The FAB stays hidden (write done).
-        CapturePersisted() => const _SavedConfirmation(),
-        // First persist with no folder picked: a guided prompt (never a
-        // crash) whose button drives pickTree() → writeTreeUri() →
-        // persistRecord(pendingRecord) to retry the write (slice demo, R010).
+        // First persist with no folder picked: a guided prompt (never a crash)
+        // whose button drives pickTree -> writeTreeUri -> persistRecord retry.
         CaptureNeedsFolderPick(:final pendingRecord) => _FolderPickPrompt(
             l10n: l10n,
             pendingRecord: pendingRecord,
           ),
-        // The picked folder is gone (removed card / revoked grant): a neutral,
-        // recoverable "reconnect" message with a retry affordance (R010 — the
-        // missed token, never alarm red).
+        // The picked folder is gone: a neutral, recoverable reconnect message.
         CaptureFolderUnreachable(:final pendingRecord) =>
           _NeutralStorageMessage(
             message: l10n.captureStorageUnreachable,
             pendingRecord: pendingRecord,
           ),
-        // A write / geo-strip failure: neutral message keyed off the typed
-        // kind, again with a retry affordance (R010).
+        // A write / geo-strip failure: neutral message keyed off the typed kind.
         CapturePersistFailed(:final kind, :final pendingRecord) =>
           _NeutralStorageMessage(
             message: switch (kind) {
@@ -141,104 +239,214 @@ class _CaptureScreenState extends ConsumerState<CaptureScreen> {
             pendingRecord: pendingRecord,
           ),
       },
+      // A neutral terminal surface (a missed capture, or the legacy
+      // captured/persisted states) is not a dead end: a "take another" FAB
+      // resets to idle so the user can start a fresh capture. The interactive
+      // phases (idle / awaiting / review) carry their own affordances and the
+      // recoverable failure states carry an in-body retry, so no FAB there.
       floatingActionButton: switch (state) {
-        // The shutter is offered while idle or mid-capture (mid-capture taps
-        // are harmless — the in-flight sequence simply restarts).
-        CaptureIdle() || CaptureCapturing() => FloatingActionButton.extended(
-            onPressed: () => unawaited(
-              ref
-                  .read(captureControllerProvider.notifier)
-                  .captureSequential(),
-            ),
-            label: Text(l10n.captureSpontan),
+        CaptureMissed() || CaptureCaptured() || CapturePersisted() =>
+          FloatingActionButton.extended(
+            onPressed: notifier.reset,
+            label: Text(l10n.captureTakeAnother),
           ),
-        // Terminal result/saved states, plus the neutral recoverable failure
-        // states (which also carry an in-body retry), get a "take another"
-        // affordance that resets to idle — without it these states have no path
-        // back and the screen is stuck on the confirmation with no shutter.
-        CaptureCaptured() ||
-        CapturePersisted() ||
-        CaptureMissed() ||
+        CaptureIdle() ||
+        CaptureAwaitingSecond() ||
+        CaptureCapturing() ||
+        CapturePersisting() ||
+        CaptureReviewing() ||
         CaptureNeedsFolderPick() ||
         CaptureFolderUnreachable() ||
         CapturePersistFailed() =>
-          FloatingActionButton.extended(
-            onPressed: () =>
-                ref.read(captureControllerProvider.notifier).reset(),
-            label: Text(l10n.captureTakeAnother),
-          ),
-        // The write is in flight: no affordance until it resolves.
-        CapturePersisting() => null,
+          null,
       },
     );
   }
 }
 
-/// The idle screen: the dual preview row above the off-by-default geo toggle.
+/// The live-preview + round-shutter layout shared by the idle and
+/// awaiting-second phases.
 ///
-/// The toggle lives only on the idle layout (it is meaningless mid-capture or
-/// mid-persist) and defaults visually to OFF until the stored preference
-/// resolves, matching the store's off-by-default contract (R009/FR-36/FR-37).
-class _IdleLayout extends StatelessWidget {
-  const _IdleLayout({required this.l10n, required this.backPreview});
+/// The live [preview] fills the screen (or a neutral placeholder until the
+/// session opens). When [pipFramePath] is non-null (the awaiting-second phase)
+/// the already-captured back frame is shown minimized in the bottom-right PiP
+/// corner, mirroring the diary flip-card's inset. A centered circular shutter
+/// runs [onShutter] (hidden when [busy], i.e. a snap is in flight, with a
+/// spinner overlay instead).
+class _ShutterLayout extends StatelessWidget {
+  const _ShutterLayout({
+    required this.l10n,
+    required this.preview,
+    this.pipFramePath,
+    this.onShutter,
+    this.busy = false,
+  });
 
   final AppLocalizations l10n;
-  final Widget? backPreview;
+  final Widget? preview;
+  final String? pipFramePath;
+  final VoidCallback? onShutter;
+  final bool busy;
+
+  @override
+  Widget build(BuildContext context) {
+    final pipPath = pipFramePath;
+    return Stack(
+      children: [
+        // Full-bleed live preview (or neutral placeholder until it opens).
+        Positioned.fill(
+          child: Semantics(
+            label: l10n.capturePreviewBackLabel,
+            child: preview ?? const _PreviewPlaceholder(),
+          ),
+        ),
+        // The captured back frame, minimized to the PiP corner while the front
+        // preview is live (the awaiting-second phase).
+        if (pipPath != null)
+          Positioned(
+            right: AppPrimitives.space3,
+            bottom: AppPrimitives.space6,
+            width: 96,
+            height: 96,
+            child: Semantics(
+              label: l10n.captureFirstFramePipLabel,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(AppPrimitives.radiusM),
+                child: Image.file(File(pipPath), fit: BoxFit.cover),
+              ),
+            ),
+          ),
+        // The round shutter, centered near the bottom. Hidden while a snap is
+        // in flight (a spinner shows instead).
+        if (busy)
+          const Positioned.fill(
+            child: Center(child: CircularProgressIndicator()),
+          )
+        else
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: AppPrimitives.space6,
+            child: Center(
+              child: _RoundShutter(
+                label: l10n.captureShutterLabel,
+                onPressed: onShutter,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The centered circular camera-icon shutter (M005 UAT). A large filled circle
+/// with a camera glyph; [onPressed] runs the matching capture step.
+class _RoundShutter extends StatelessWidget {
+  const _RoundShutter({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      label: label,
+      child: Material(
+        color: scheme.primary,
+        shape: const CircleBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: SizedBox(
+            width: 72,
+            height: 72,
+            child: Icon(
+              Icons.photo_camera,
+              color: scheme.onPrimary,
+              size: 32,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The finished-pair review (M005 UAT round 3): the two captured frames side by
+/// side, raw and unfiltered (FR-11), above three actions — keep (default),
+/// delete, retake.
+class _ReviewLayout extends StatelessWidget {
+  const _ReviewLayout({
+    required this.l10n,
+    required this.record,
+    required this.onKeep,
+    required this.onDelete,
+    required this.onRetake,
+  });
+
+  final AppLocalizations l10n;
+  final CaptureRecord record;
+  final VoidCallback onKeep;
+  final VoidCallback onDelete;
+  final VoidCallback onRetake;
 
   @override
   Widget build(BuildContext context) {
     return Column(
       children: [
         Expanded(
-          child: _PreviewLayout(l10n: l10n, backPreview: backPreview),
+          child: Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  label: l10n.captureResultBackLabel,
+                  child: Image.file(File(record.frames[0].filePath)),
+                ),
+              ),
+              Expanded(
+                child: Semantics(
+                  label: l10n.captureResultFrontLabel,
+                  child: Image.file(File(record.frames[1].filePath)),
+                ),
+              ),
+            ],
+          ),
         ),
-        _GeoToggle(l10n: l10n),
+        Padding(
+          padding: const EdgeInsets.all(AppPrimitives.space4),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              // Delete and retake are secondary (outlined); keep is the primary
+              // default action.
+              OutlinedButton.icon(
+                onPressed: onDelete,
+                icon: const Icon(Icons.delete_outline),
+                label: Text(l10n.captureReviewDeleteLabel),
+              ),
+              OutlinedButton.icon(
+                onPressed: onRetake,
+                icon: const Icon(Icons.refresh),
+                label: Text(l10n.captureReviewRetakeLabel),
+              ),
+              ElevatedButton.icon(
+                onPressed: onKeep,
+                icon: const Icon(Icons.check),
+                label: Text(l10n.captureReviewKeepLabel),
+              ),
+            ],
+          ),
+        ),
       ],
     );
   }
 }
 
-/// The off-by-default "save location in photos" toggle (R009/FR-36/FR-37).
-///
-/// Reads the current preference through [geoTagPreferenceStoreProvider] as a
-/// one-shot future and renders a [SwitchListTile]. The switch shows OFF until
-/// the stored value resolves (and OFF whenever the read errors or is still
-/// pending), so a fresh install never visually implies geo is on. Flipping it
-/// writes the new value back through the store; the controller re-reads the
-/// store on the next persist, so no local mutable state is needed here.
-class _GeoToggle extends ConsumerWidget {
-  const _GeoToggle({required this.l10n});
-
-  final AppLocalizations l10n;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final store = ref.watch(geoTagPreferenceStoreProvider);
-    return FutureBuilder<bool>(
-      future: store.readGeoEnabled(),
-      builder: (context, snapshot) {
-        final enabled = snapshot.data ?? false;
-        return SwitchListTile(
-          title: Text(l10n.captureGeoToggleLabel),
-          value: enabled,
-          onChanged: (value) => unawaited(
-            store.writeGeoEnabled(enabled: value),
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// The guided first-persist folder pick (slice demo, R010): a calm prompt and
-/// a button that opens the SAF picker, persists the granted tree, and retries
-/// the held [pendingRecord] — never a crash.
-///
-/// On a non-null pick the granted URI is written through
-/// [pickedTreeStoreProvider] so a cold relaunch never re-prompts (D016), then
-/// the same [CaptureRecord] is re-persisted via the controller's
-/// [CaptureController.persistRecord] without re-running the camera. A cancelled
-/// pick (null) leaves the prompt in place.
+/// The guided first-persist folder pick (R010): a calm prompt and a button that
+/// opens the SAF picker, persists the granted tree, and retries the held
+/// [pendingRecord] — never a crash.
 class _FolderPickPrompt extends ConsumerWidget {
   const _FolderPickPrompt({required this.l10n, required this.pendingRecord});
 
@@ -248,7 +456,6 @@ class _FolderPickPrompt extends ConsumerWidget {
   Future<void> _pickAndRetry(WidgetRef ref) async {
     final uri = await ref.read(safFolderPickerProvider).pickTree();
     if (uri == null) {
-      // User cancelled; keep the prompt so they can try again.
       return;
     }
     await ref.read(pickedTreeStoreProvider).writeTreeUri(uri);
@@ -281,13 +488,8 @@ class _FolderPickPrompt extends ConsumerWidget {
 }
 
 /// A neutral, recoverable storage-failure surface (R010): a calm [message] in
-/// the [ZackColors.missed] token — never the alarm-red `ColorScheme.error` —
-/// with a retry button that re-persists the held [pendingRecord].
-///
-/// Used for the folder-unreachable and write/geo-strip-failed states, which all
-/// share the same calm "here is what happened, try again" shape; only the copy
-/// differs. Retry re-runs [CaptureController.persistRecord] with the same
-/// record so the camera is never re-run.
+/// the [ZackColors.missed] token with a retry button that re-persists the held
+/// [pendingRecord] (the camera is never re-run).
 class _NeutralStorageMessage extends ConsumerWidget {
   const _NeutralStorageMessage({
     required this.message,
@@ -327,13 +529,9 @@ class _NeutralStorageMessage extends ConsumerWidget {
   }
 }
 
-/// A calm icon-only confirmation that the entry was durably saved.
-///
-/// The persisted entry carries only relative SAF paths (not openable as
-/// `dart:io` Files) and the captured frames are not retained on the state, so
-/// rather than re-show the frames we render a neutral check glyph in the
-/// [ZackColors.missed] token. Kept string-free to avoid a redundant l10n key;
-/// the labelled side-by-side result view is owned by [_ResultLayout].
+/// A calm icon-only confirmation that an entry was durably saved (the legacy
+/// persisted terminal; unreachable in the two-step flow but kept for the
+/// exhaustive switch).
 class _SavedConfirmation extends StatelessWidget {
   const _SavedConfirmation();
 
@@ -346,59 +544,8 @@ class _SavedConfirmation extends StatelessWidget {
   }
 }
 
-/// The idle/capturing dual front|back preview: a [Row] of two equal slots.
-///
-/// The back slot renders the live [backPreview] widget when available (else a
-/// placeholder); the front slot is always a static iconographic decoration
-/// (D011). Each slot carries its a11y [Semantics] label. When [capturing] is
-/// true a small progress indicator overlays the row.
-class _PreviewLayout extends StatelessWidget {
-  const _PreviewLayout({
-    required this.l10n,
-    required this.backPreview,
-    this.capturing = false,
-  });
-
-  final AppLocalizations l10n;
-  final Widget? backPreview;
-  final bool capturing;
-
-  @override
-  Widget build(BuildContext context) {
-    final row = Row(
-      children: [
-        Expanded(
-          child: Semantics(
-            label: l10n.capturePreviewBackLabel,
-            child: backPreview ?? const _PreviewPlaceholder(),
-          ),
-        ),
-        Expanded(
-          child: Semantics(
-            label: l10n.capturePreviewFrontLabel,
-            // Front is decoration only (single-active-controller, D011).
-            child: const _PreviewPlaceholder(),
-          ),
-        ),
-      ],
-    );
-
-    if (!capturing) {
-      return row;
-    }
-    return Stack(
-      alignment: Alignment.center,
-      children: [
-        Positioned.fill(child: row),
-        const CircularProgressIndicator(),
-      ],
-    );
-  }
-}
-
 /// A static, hardware-free preview slot stand-in: a centered camera icon on a
-/// neutral surface. Used for the front slot always, and the back slot until its
-/// live session opens.
+/// neutral surface. Shown until the live session opens (or if its open denied).
 class _PreviewPlaceholder extends StatelessWidget {
   const _PreviewPlaceholder();
 
@@ -407,38 +554,6 @@ class _PreviewPlaceholder extends StatelessWidget {
     return ColoredBox(
       color: Theme.of(context).colorScheme.surfaceContainerHighest,
       child: const Center(child: Icon(Icons.photo_camera_outlined)),
-    );
-  }
-}
-
-/// The captured result: the two frames side by side, raw and unfiltered.
-///
-/// Renders `record.frames[0]` (back) and `record.frames[1]` (front) as plain
-/// [Image.file] widgets with no `ColorFilter`/`ImageFilter` wrapping (FR-11),
-/// each behind its result a11y [Semantics] label.
-class _ResultLayout extends StatelessWidget {
-  const _ResultLayout({required this.l10n, required this.record});
-
-  final AppLocalizations l10n;
-  final CaptureRecord record;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: Semantics(
-            label: l10n.captureResultBackLabel,
-            child: Image.file(File(record.frames[0].filePath)),
-          ),
-        ),
-        Expanded(
-          child: Semantics(
-            label: l10n.captureResultFrontLabel,
-            child: Image.file(File(record.frames[1].filePath)),
-          ),
-        ),
-      ],
     );
   }
 }

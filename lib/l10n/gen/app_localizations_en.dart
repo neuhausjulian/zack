@@ -107,4 +107,84 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get onboardingFinishButton => 'Get started';
+
+  @override
+  String get onboardingSettingsHeading => 'Settings';
+
+  @override
+  String get onboardingFolderSelectedLabel => 'Storage folder selected';
+
+  @override
+  String get onboardingFolderNotSelectedLabel =>
+      'No storage folder selected yet';
+
+  @override
+  String get calendarScreenTitle => 'Diary';
+
+  @override
+  String get calendarDayHasPhotoLabel => 'Day with photo';
+
+  @override
+  String get calendarDayNoPhotoLabel => 'No photo';
+
+  @override
+  String get calendarDayUnansweredLabel => 'No entry';
+
+  @override
+  String get calendarDayUnknownLabel => 'Entry unavailable';
+
+  @override
+  String get calendarOpenCaptureLabel => 'Capture now';
+
+  @override
+  String get calendarCaptureTooltip => 'Take a spontaneous photo';
+
+  @override
+  String get captureCloseLabel => 'Close';
+
+  @override
+  String get captureShutterLabel => 'Take photo';
+
+  @override
+  String get captureFirstFramePipLabel => 'Captured back photo';
+
+  @override
+  String get captureReviewKeepLabel => 'Keep';
+
+  @override
+  String get captureReviewDeleteLabel => 'Delete';
+
+  @override
+  String get captureReviewRetakeLabel => 'Retake';
+
+  @override
+  String get dayDetailCloseLabel => 'Close';
+
+  @override
+  String get dayDetailBackLabel => 'Back';
+
+  @override
+  String get dayDetailFullscreenLabel => 'View fullscreen';
+
+  @override
+  String get dayDetailFlipLabel => 'Swap photos';
+
+  @override
+  String get dayDetailNoteHint => 'Add a note';
+
+  @override
+  String get dayDetailSaveNoteLabel => 'Save note';
+
+  @override
+  String get dayDetailNoteSavedLabel => 'Note saved';
+
+  @override
+  String get dayDetailNoteSaveFailedLabel =>
+      'Could not save the note. Try again.';
+
+  @override
+  String get dayDetailNoPhotoLabel => 'No photo for this day';
+
+  @override
+  String get dayDetailMissingFrameLabel => 'Photo unavailable';
 }

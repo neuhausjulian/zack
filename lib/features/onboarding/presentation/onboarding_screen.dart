@@ -12,6 +12,9 @@ import 'package:zack/features/capture/domain/camera_lens.dart';
 import 'package:zack/features/capture/presentation/capture_controller.dart';
 import 'package:zack/features/onboarding/presentation/onboarding_controller.dart';
 import 'package:zack/features/scheduling/domain/scheduling_window.dart';
+import 'package:zack/features/storage/data/geo_tag_preference_store_provider.dart';
+import 'package:zack/features/storage/data/picked_tree_store_provider.dart';
+import 'package:zack/features/storage/data/saf_folder_picker_provider.dart';
 import 'package:zack/l10n/gen/app_localizations.dart';
 
 /// A stable [Key] for the onboarding screen root, so the composition-root boot
@@ -23,7 +26,7 @@ const Key onboardingScreenKey = ValueKey('onboarding-screen');
 /// camera + notification permission through the existing project-owned ports,
 /// shows a discarded dual-camera demonstration capture, surfaces the default
 /// 09:00-22:00 reminder window, fires one test notification, and finally marks
-/// onboarding complete and routes to `/capture`.
+/// onboarding complete and routes to the calendar home (`/`).
 ///
 /// All side effects run through [OnboardingController], which reads only
 /// providers, so this screen mounts under the VM with the same fakes that prove
@@ -141,9 +144,13 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     if (!mounted) {
       return;
     }
-    // Route to /capture through the same router seam the composition root uses.
-    // The flag now resolves `true`, so the redirect lets /capture stand.
-    ref.read(appRouterProvider).go('/capture');
+    // Route to the calendar home (`/`) through the same router seam the
+    // composition root uses, so a freshly-onboarded user lands on the diary
+    // month-grid — the same surface a returning install boots to — rather than
+    // on /capture (which left the user needing an app restart to reach home).
+    // The flag now resolves `true`, so the redirect lets `/` stand on the
+    // calendar.
+    ref.read(appRouterProvider).go('/');
   }
 }
 
@@ -207,12 +214,22 @@ class _StepBody extends StatelessWidget {
       case OnboardingStep.windowSummary:
       case OnboardingStep.finished:
         final window = state.window ?? const SchedulingWindow.defaults();
-        return Text(
-          l10n.onboardingWindowSummary(
-            _formatMinuteOfDay(window.startMinuteOfDay),
-            _formatMinuteOfDay(window.endMinuteOfDay),
-          ),
-          textAlign: TextAlign.center,
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              l10n.onboardingWindowSummary(
+                _formatMinuteOfDay(window.startMinuteOfDay),
+                _formatMinuteOfDay(window.endMinuteOfDay),
+              ),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 24),
+            // The geo-tag preference and the storage-folder pick live here now
+            // (moved out of the capture screen in M005): onboarding is the only
+            // settings surface until a dedicated one exists.
+            _OnboardingSettings(l10n: l10n),
+          ],
         );
     }
   }
@@ -223,6 +240,119 @@ class _StepBody extends StatelessWidget {
     final hours = (minuteOfDay ~/ 60).toString().padLeft(2, '0');
     final minutes = (minuteOfDay % 60).toString().padLeft(2, '0');
     return '$hours:$minutes';
+  }
+}
+
+/// The onboarding settings block (M005): the geo-tag preference and the
+/// storage-folder pick, both moved here out of the capture screen so the
+/// viewfinder stays uncluttered and the only "settings" surface gathers them.
+///
+/// The geo toggle reads/writes [geoTagPreferenceStoreProvider] exactly as the
+/// old capture-screen toggle did (off by default, R009/FR-36/FR-37). The folder
+/// row reads the current pick through [pickedTreeStoreProvider] and, on tap,
+/// opens [safFolderPickerProvider] and persists a non-null grant — the same
+/// pick→write sequence the capture screen's reactive fallback still runs if a
+/// capture fires before a folder is set (no data-loss path removed).
+class _OnboardingSettings extends ConsumerStatefulWidget {
+  const _OnboardingSettings({required this.l10n});
+
+  final AppLocalizations l10n;
+
+  @override
+  ConsumerState<_OnboardingSettings> createState() =>
+      _OnboardingSettingsState();
+}
+
+class _OnboardingSettingsState extends ConsumerState<_OnboardingSettings> {
+  /// Whether a storage folder is currently picked, mirrored into local state so
+  /// the status line updates the instant a pick is written without a provider
+  /// rebuild. Null until the first read resolves.
+  bool? _hasFolder;
+
+  /// The off-by-default geo preference, mirrored locally so flipping the switch
+  /// is reflected immediately. Null until the first read resolves.
+  bool? _geoEnabled;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadState());
+  }
+
+  Future<void> _loadState() async {
+    final uri = await ref.read(pickedTreeStoreProvider).readTreeUri();
+    final geo = await ref.read(geoTagPreferenceStoreProvider).readGeoEnabled();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _hasFolder = uri != null;
+      _geoEnabled = geo;
+    });
+  }
+
+  Future<void> _toggleGeo({required bool enabled}) async {
+    await ref
+        .read(geoTagPreferenceStoreProvider)
+        .writeGeoEnabled(enabled: enabled);
+    if (!mounted) {
+      return;
+    }
+    setState(() => _geoEnabled = enabled);
+  }
+
+  Future<void> _pickFolder() async {
+    final uri = await ref.read(safFolderPickerProvider).pickTree();
+    if (uri == null) {
+      // Cancelled — leave the current state unchanged.
+      return;
+    }
+    await ref.read(pickedTreeStoreProvider).writeTreeUri(uri);
+    if (!mounted) {
+      return;
+    }
+    setState(() => _hasFolder = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = widget.l10n;
+    final zack = Theme.of(context).extension<ZackColors>()!;
+    final hasFolder = _hasFolder ?? false;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          l10n.onboardingSettingsHeading,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        const SizedBox(height: 8),
+        // Off by default until the stored value resolves (R009/FR-36/FR-37).
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(l10n.captureGeoToggleLabel),
+          value: _geoEnabled ?? false,
+          onChanged: (value) => unawaited(_toggleGeo(enabled: value)),
+        ),
+        // Folder pick: a neutral status line plus the picker button. Picking is
+        // optional here — a capture still falls back to the in-capture prompt —
+        // so the not-yet-picked state is calm, never an error.
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(
+            hasFolder
+                ? l10n.onboardingFolderSelectedLabel
+                : l10n.onboardingFolderNotSelectedLabel,
+            style: TextStyle(color: hasFolder ? null : zack.missed),
+          ),
+          trailing: ElevatedButton(
+            onPressed: () => unawaited(_pickFolder()),
+            child: Text(l10n.captureFolderPickButton),
+          ),
+        ),
+      ],
+    );
   }
 }
 
