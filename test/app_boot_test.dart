@@ -31,8 +31,8 @@ import 'features/storage/data/fake_entry_reader.dart';
 ///
 /// The home route renders [CalendarScreen] for a completed install, which reads
 /// persisted day-states through [entryReaderProvider]. That provider is
-/// overridden with an empty [FakeEntryReader] at boot scope so the assembled app
-/// resolves its month grid with no SAF/hardware under the VM;
+/// overridden with an empty [FakeEntryReader] at boot scope so the assembled
+/// app resolves its month grid with no SAF/hardware under the VM;
 /// [cameraPlatformProvider] is still overridden with a [FakeCameraPlatform] so
 /// the `/capture` route (reachable from the calendar) has a hardware-free
 /// platform. The durable onboarding flag is overridden to completed (the
@@ -57,8 +57,8 @@ Future<void> bootAppInLocale(WidgetTester tester, Locale locale) async {
     ProviderScope(
       overrides: [
         cameraPlatformProvider.overrideWithValue(fake),
-        // The calendar home surface reads day-states through this seam; an empty
-        // fake resolves a neutral month grid with no SAF/hardware under the VM.
+        // The calendar home surface reads day-states through this seam; an
+        // empty fake resolves a neutral month grid with no SAF/hardware on VM.
         entryReaderProvider.overrideWithValue(
           FakeEntryReader(const <String, Map<String, dynamic>>{}),
         ),

@@ -125,12 +125,12 @@ void main() {
       // from the mounted home screen, proving real per-locale translation (not
       // the EN template fallback) reaches the assembled home route (MEM017).
       await bootApp(tester, const Locale('en'), completed: true);
-      final en = AppLocalizations.of(tester.element(find.byType(CalendarScreen)))
-          .calendarScreenTitle;
+      final enElement = tester.element(find.byType(CalendarScreen));
+      final en = AppLocalizations.of(enElement).calendarScreenTitle;
 
       await bootApp(tester, const Locale('de'), completed: true);
-      final de = AppLocalizations.of(tester.element(find.byType(CalendarScreen)))
-          .calendarScreenTitle;
+      final deElement = tester.element(find.byType(CalendarScreen));
+      final de = AppLocalizations.of(deElement).calendarScreenTitle;
 
       expect(en, isNot(equals(de)));
     });
