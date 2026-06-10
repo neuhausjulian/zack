@@ -237,5 +237,41 @@
   "calendarSettingsTooltip": "Open settings",
   "@calendarSettingsTooltip": {
     "description": "Tooltip for the settings button in the calendar app bar that opens the Settings screen (M006/S01); mirrors the calendarCaptureTooltip @-description style (DE: 'Einstellungen oeffnen')."
+  },
+  "settingsTimeFormatLabel": "Time format",
+  "@settingsTimeFormatLabel": {
+    "description": "Row title for the time-format chooser on the Settings screen (M006/S02). Lets the user pick whether rendered times use a 24-hour or 12-hour AM/PM clock, or follow the device default (DE: 'Zeitformat')."
+  },
+  "settingsTimeFormatSystem": "System default",
+  "@settingsTimeFormatSystem": {
+    "description": "Option label for the time-format chooser meaning the rendered clock follows the device's 24h/AM-PM setting (TimeFormatChoice.system). The pre-filled selection on a fresh install (DE: 'Systemstandard')."
+  },
+  "settingsTimeFormat24h": "24-hour",
+  "@settingsTimeFormat24h": {
+    "description": "Option label for the time-format chooser forcing a 24-hour clock regardless of the device default (TimeFormatChoice.hour24; e.g. 13:05) (DE: '24-Stunden')."
+  },
+  "settingsTimeFormat12h": "12-hour (AM/PM)",
+  "@settingsTimeFormat12h": {
+    "description": "Option label for the time-format chooser forcing a 12-hour AM/PM clock regardless of the device default (TimeFormatChoice.hour12; e.g. 1:05 PM) (DE: '12-Stunden (AM/PM)')."
+  },
+  "settingsDateFormatLabel": "Date format",
+  "@settingsDateFormatLabel": {
+    "description": "Row title for the date-format chooser on the Settings screen (M006/S02). Lets the user pick the field order for rendered dates, or follow the locale default (DE: 'Datumsformat')."
+  },
+  "settingsDateFormatSystem": "System default",
+  "@settingsDateFormatSystem": {
+    "description": "Option label for the date-format chooser meaning rendered dates follow the active locale's default medium-date pattern (DateFormatChoice.system). The pre-filled selection on a fresh install (DE: 'Systemstandard')."
+  },
+  "settingsDateFormatYmd": "Year-Month-Day",
+  "@settingsDateFormatYmd": {
+    "description": "Option label for the date-format chooser forcing a year-month-day field order regardless of locale (DateFormatChoice.ymd; e.g. 2026-06-10) (DE: 'Jahr-Monat-Tag')."
+  },
+  "settingsDateFormatDmy": "Day.Month.Year",
+  "@settingsDateFormatDmy": {
+    "description": "Option label for the date-format chooser forcing a day-month-year field order regardless of locale (DateFormatChoice.dmy; e.g. 10.06.2026) (DE: 'Tag.Monat.Jahr')."
+  },
+  "settingsDateFormatMdy": "Month/Day/Year",
+  "@settingsDateFormatMdy": {
+    "description": "Option label for the date-format chooser forcing a month-day-year field order regardless of locale (DateFormatChoice.mdy; e.g. 06/10/2026) (DE: 'Monat/Tag/Jahr')."
   }
 }

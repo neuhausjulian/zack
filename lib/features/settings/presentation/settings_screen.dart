@@ -6,6 +6,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zack/core/theme/app_theme.dart';
+import 'package:zack/features/settings/domain/date_time_format_choice.dart';
+import 'package:zack/features/storage/data/date_time_format_preference_store_provider.dart';
 import 'package:zack/features/storage/data/geo_tag_preference_store_provider.dart';
 import 'package:zack/features/storage/data/picked_tree_store_provider.dart';
 import 'package:zack/features/storage/data/saf_folder_picker_provider.dart';
@@ -45,6 +47,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   /// is reflected immediately. Null until the first read resolves.
   bool? _geoEnabled;
 
+  /// The persisted clock-format choice, mirrored locally so changing the
+  /// dropdown reflects immediately. Null until the first read resolves.
+  TimeFormatChoice? _timeChoice;
+
+  /// The persisted date-format choice, mirrored locally so changing the
+  /// dropdown reflects immediately. Null until the first read resolves.
+  DateFormatChoice? _dateChoice;
+
   @override
   void initState() {
     super.initState();
@@ -54,13 +64,38 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
   Future<void> _loadState() async {
     final uri = await ref.read(pickedTreeStoreProvider).readTreeUri();
     final geo = await ref.read(geoTagPreferenceStoreProvider).readGeoEnabled();
+    final store = ref.read(dateTimeFormatPreferenceStoreProvider);
+    final time = await store.readTimeFormat();
+    final date = await store.readDateFormat();
     if (!mounted) {
       return;
     }
     setState(() {
       _hasFolder = uri != null;
       _geoEnabled = geo;
+      _timeChoice = time;
+      _dateChoice = date;
     });
+  }
+
+  Future<void> _setTimeFormat(TimeFormatChoice choice) async {
+    await ref
+        .read(dateTimeFormatPreferenceStoreProvider)
+        .writeTimeFormat(choice);
+    if (!mounted) {
+      return;
+    }
+    setState(() => _timeChoice = choice);
+  }
+
+  Future<void> _setDateFormat(DateFormatChoice choice) async {
+    await ref
+        .read(dateTimeFormatPreferenceStoreProvider)
+        .writeDateFormat(choice);
+    if (!mounted) {
+      return;
+    }
+    setState(() => _dateChoice = choice);
   }
 
   Future<void> _toggleGeo({required bool enabled}) async {
@@ -85,6 +120,23 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     }
     setState(() => _hasFolder = true);
   }
+
+  /// The l10n label for each [TimeFormatChoice], used for the dropdown items.
+  String _timeFormatLabel(AppLocalizations l10n, TimeFormatChoice choice) =>
+      switch (choice) {
+        TimeFormatChoice.system => l10n.settingsTimeFormatSystem,
+        TimeFormatChoice.hour24 => l10n.settingsTimeFormat24h,
+        TimeFormatChoice.hour12 => l10n.settingsTimeFormat12h,
+      };
+
+  /// The l10n label for each [DateFormatChoice], used for the dropdown items.
+  String _dateFormatLabel(AppLocalizations l10n, DateFormatChoice choice) =>
+      switch (choice) {
+        DateFormatChoice.system => l10n.settingsDateFormatSystem,
+        DateFormatChoice.ymd => l10n.settingsDateFormatYmd,
+        DateFormatChoice.dmy => l10n.settingsDateFormatDmy,
+        DateFormatChoice.mdy => l10n.settingsDateFormatMdy,
+      };
 
   @override
   Widget build(BuildContext context) {
@@ -120,6 +172,51 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               trailing: ElevatedButton(
                 onPressed: () => unawaited(_pickFolder()),
                 child: Text(l10n.captureFolderPickButton),
+              ),
+            ),
+            // Time format: System (the pre-filled default) / 24-hour / 12-hour.
+            // Disabled until the stored choice resolves so the dropdown never
+            // shows a wrong selection mid-load (R014).
+            ListTile(
+              title: Text(l10n.settingsTimeFormatLabel),
+              trailing: DropdownButton<TimeFormatChoice>(
+                value: _timeChoice,
+                onChanged: _timeChoice == null
+                    ? null
+                    : (choice) {
+                        if (choice != null) {
+                          unawaited(_setTimeFormat(choice));
+                        }
+                      },
+                items: [
+                  for (final choice in TimeFormatChoice.values)
+                    DropdownMenuItem<TimeFormatChoice>(
+                      value: choice,
+                      child: Text(_timeFormatLabel(l10n, choice)),
+                    ),
+                ],
+              ),
+            ),
+            // Date format: System (the pre-filled default) plus the explicit
+            // field orders. Same disabled-until-loaded treatment (R014).
+            ListTile(
+              title: Text(l10n.settingsDateFormatLabel),
+              trailing: DropdownButton<DateFormatChoice>(
+                value: _dateChoice,
+                onChanged: _dateChoice == null
+                    ? null
+                    : (choice) {
+                        if (choice != null) {
+                          unawaited(_setDateFormat(choice));
+                        }
+                      },
+                items: [
+                  for (final choice in DateFormatChoice.values)
+                    DropdownMenuItem<DateFormatChoice>(
+                      value: choice,
+                      child: Text(_dateFormatLabel(l10n, choice)),
+                    ),
+                ],
               ),
             ),
           ],

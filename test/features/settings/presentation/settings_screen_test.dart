@@ -5,12 +5,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zack/core/theme/app_theme.dart';
+import 'package:zack/features/settings/domain/date_time_format_choice.dart';
 import 'package:zack/features/settings/presentation/settings_screen.dart';
+import 'package:zack/features/storage/data/date_time_format_preference_store_provider.dart';
 import 'package:zack/features/storage/data/geo_tag_preference_store_provider.dart';
 import 'package:zack/features/storage/data/picked_tree_store_provider.dart';
 import 'package:zack/features/storage/data/saf_folder_picker_provider.dart';
 import 'package:zack/l10n/gen/app_localizations.dart';
 
+import '../../storage/data/fake_date_time_format_preference_store.dart';
 import '../../storage/data/fake_geo_tag_preference_store.dart';
 import '../../storage/data/fake_picked_tree_store.dart';
 import '../../storage/data/fake_saf_folder_picker.dart';
@@ -23,22 +26,26 @@ Future<({
   FakeGeoTagPreferenceStore geo,
   FakePickedTreeStore tree,
   FakeSafFolderPicker picker,
+  FakeDateTimeFormatPreferenceStore fmt,
 })> pumpSettingsScreen(
   WidgetTester tester, {
   required Locale locale,
   FakeGeoTagPreferenceStore? geo,
   FakePickedTreeStore? tree,
   FakeSafFolderPicker? picker,
+  FakeDateTimeFormatPreferenceStore? fmt,
 }) async {
   final geoStore = geo ?? FakeGeoTagPreferenceStore();
   final treeStore = tree ?? FakePickedTreeStore();
   final folderPicker = picker ?? FakeSafFolderPicker();
+  final fmtStore = fmt ?? FakeDateTimeFormatPreferenceStore();
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
         geoTagPreferenceStoreProvider.overrideWithValue(geoStore),
         pickedTreeStoreProvider.overrideWithValue(treeStore),
         safFolderPickerProvider.overrideWithValue(folderPicker),
+        dateTimeFormatPreferenceStoreProvider.overrideWithValue(fmtStore),
       ],
       child: MaterialApp(
         locale: locale,
@@ -51,7 +58,12 @@ Future<({
     ),
   );
   await tester.pumpAndSettle();
-  return (geo: geoStore, tree: treeStore, picker: folderPicker);
+  return (
+    geo: geoStore,
+    tree: treeStore,
+    picker: folderPicker,
+    fmt: fmtStore,
+  );
 }
 
 void main() {
@@ -115,6 +127,74 @@ void main() {
       final context = tester.element(find.byType(SettingsScreen));
       final l10n = AppLocalizations.of(context);
       expect(find.text(l10n.settingsScreenTitle), findsOneWidget);
+    });
+
+    testWidgets('both format rows render their titles (en)', (tester) async {
+      await pumpSettingsScreen(tester, locale: const Locale('en'));
+
+      final context = tester.element(find.byType(SettingsScreen));
+      final l10n = AppLocalizations.of(context);
+      expect(find.text(l10n.settingsTimeFormatLabel), findsOneWidget);
+      expect(find.text(l10n.settingsDateFormatLabel), findsOneWidget);
+    });
+
+    testWidgets('both format rows render their titles (de)', (tester) async {
+      await pumpSettingsScreen(tester, locale: const Locale('de'));
+
+      final context = tester.element(find.byType(SettingsScreen));
+      final l10n = AppLocalizations.of(context);
+      expect(find.text(l10n.settingsTimeFormatLabel), findsOneWidget);
+      expect(find.text(l10n.settingsDateFormatLabel), findsOneWidget);
+    });
+
+    testWidgets('selecting 12-hour writes hour12 and reflects it (en)',
+        (tester) async {
+      final fakes = await pumpSettingsScreen(
+        tester,
+        locale: const Locale('en'),
+      );
+
+      final context = tester.element(find.byType(SettingsScreen));
+      final l10n = AppLocalizations.of(context);
+
+      // Open the time-format dropdown and pick the 12-hour option.
+      await tester.tap(find.byType(DropdownButton<TimeFormatChoice>));
+      await tester.pumpAndSettle();
+      // The dropdown menu re-renders the open item, so target the tappable
+      // menu entry (the last match is the one in the open overlay).
+      await tester.tap(find.text(l10n.settingsTimeFormat12h).last);
+      await tester.pumpAndSettle();
+
+      // The fake recorded the persisted choice through the new provider.
+      expect(fakes.fmt.timeWrites, contains(TimeFormatChoice.hour12));
+      // And the dropdown now reflects the new value.
+      final dropdown = tester.widget<DropdownButton<TimeFormatChoice>>(
+        find.byType(DropdownButton<TimeFormatChoice>),
+      );
+      expect(dropdown.value, TimeFormatChoice.hour12);
+    });
+
+    testWidgets('selecting a date option writes the matching choice (en)',
+        (tester) async {
+      final fakes = await pumpSettingsScreen(
+        tester,
+        locale: const Locale('en'),
+      );
+
+      final context = tester.element(find.byType(SettingsScreen));
+      final l10n = AppLocalizations.of(context);
+
+      // Open the date-format dropdown and pick the day.month.year option.
+      await tester.tap(find.byType(DropdownButton<DateFormatChoice>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.settingsDateFormatDmy).last);
+      await tester.pumpAndSettle();
+
+      expect(fakes.fmt.dateWrites, contains(DateFormatChoice.dmy));
+      final dropdown = tester.widget<DropdownButton<DateFormatChoice>>(
+        find.byType(DropdownButton<DateFormatChoice>),
+      );
+      expect(dropdown.value, DateFormatChoice.dmy);
     });
   });
 }
