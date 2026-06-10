@@ -65,5 +65,9 @@
   "settingsDateFormatSystem": "Systemstandard",
   "settingsDateFormatYmd": "Jahr-Monat-Tag",
   "settingsDateFormatDmy": "Tag.Monat.Jahr",
-  "settingsDateFormatMdy": "Monat/Tag/Jahr"
+  "settingsDateFormatMdy": "Monat/Tag/Jahr",
+  "settingsLanguageLabel": "Sprache",
+  "settingsLanguageSystem": "Systemstandard",
+  "settingsLanguageGerman": "Deutsch",
+  "settingsLanguageEnglish": "Englisch"
 }

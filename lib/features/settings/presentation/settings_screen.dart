@@ -7,6 +7,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:zack/core/theme/app_theme.dart';
 import 'package:zack/features/settings/domain/date_time_format_choice.dart';
+import 'package:zack/features/settings/domain/language_choice.dart';
+import 'package:zack/features/settings/presentation/language_override_controller.dart';
 import 'package:zack/features/storage/data/date_time_format_preference_store_provider.dart';
 import 'package:zack/features/storage/data/geo_tag_preference_store_provider.dart';
 import 'package:zack/features/storage/data/picked_tree_store_provider.dart';
@@ -138,6 +140,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         DateFormatChoice.mdy => l10n.settingsDateFormatMdy,
       };
 
+  /// The l10n label for each [LanguageChoice], used for the dropdown items.
+  String _languageLabel(AppLocalizations l10n, LanguageChoice choice) =>
+      switch (choice) {
+        LanguageChoice.system => l10n.settingsLanguageSystem,
+        LanguageChoice.german => l10n.settingsLanguageGerman,
+        LanguageChoice.english => l10n.settingsLanguageEnglish,
+      };
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -215,6 +225,34 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                     DropdownMenuItem<DateFormatChoice>(
                       value: choice,
                       child: Text(_dateFormatLabel(l10n, choice)),
+                    ),
+                ],
+              ),
+            ),
+            // Language override: System (follow the device locale, the default)
+            // or a forced DE/EN. Unlike the format rows, this watches the
+            // provider DIRECTLY (no local mirror) so the dropdown reflects the
+            // live override value that MaterialApp.router flips on (R014/FR-38).
+            ListTile(
+              title: Text(l10n.settingsLanguageLabel),
+              trailing: DropdownButton<LanguageChoice>(
+                value: LanguageChoiceLocale.fromLocale(
+                  ref.watch(languageOverrideProvider),
+                ),
+                onChanged: (choice) {
+                  if (choice != null) {
+                    unawaited(
+                      ref
+                          .read(languageOverrideProvider.notifier)
+                          .set(choice.locale),
+                    );
+                  }
+                },
+                items: [
+                  for (final choice in LanguageChoice.values)
+                    DropdownMenuItem<LanguageChoice>(
+                      value: choice,
+                      child: Text(_languageLabel(l10n, choice)),
                     ),
                 ],
               ),

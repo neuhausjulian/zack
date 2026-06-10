@@ -6,15 +6,18 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zack/core/theme/app_theme.dart';
 import 'package:zack/features/settings/domain/date_time_format_choice.dart';
+import 'package:zack/features/settings/domain/language_choice.dart';
 import 'package:zack/features/settings/presentation/settings_screen.dart';
 import 'package:zack/features/storage/data/date_time_format_preference_store_provider.dart';
 import 'package:zack/features/storage/data/geo_tag_preference_store_provider.dart';
+import 'package:zack/features/storage/data/language_override_store_provider.dart';
 import 'package:zack/features/storage/data/picked_tree_store_provider.dart';
 import 'package:zack/features/storage/data/saf_folder_picker_provider.dart';
 import 'package:zack/l10n/gen/app_localizations.dart';
 
 import '../../storage/data/fake_date_time_format_preference_store.dart';
 import '../../storage/data/fake_geo_tag_preference_store.dart';
+import '../../storage/data/fake_language_override_store.dart';
 import '../../storage/data/fake_picked_tree_store.dart';
 import '../../storage/data/fake_saf_folder_picker.dart';
 
@@ -27,6 +30,7 @@ Future<({
   FakePickedTreeStore tree,
   FakeSafFolderPicker picker,
   FakeDateTimeFormatPreferenceStore fmt,
+  FakeLanguageOverrideStore lang,
 })> pumpSettingsScreen(
   WidgetTester tester, {
   required Locale locale,
@@ -34,11 +38,13 @@ Future<({
   FakePickedTreeStore? tree,
   FakeSafFolderPicker? picker,
   FakeDateTimeFormatPreferenceStore? fmt,
+  FakeLanguageOverrideStore? lang,
 }) async {
   final geoStore = geo ?? FakeGeoTagPreferenceStore();
   final treeStore = tree ?? FakePickedTreeStore();
   final folderPicker = picker ?? FakeSafFolderPicker();
   final fmtStore = fmt ?? FakeDateTimeFormatPreferenceStore();
+  final langStore = lang ?? FakeLanguageOverrideStore();
   await tester.pumpWidget(
     ProviderScope(
       overrides: [
@@ -46,6 +52,7 @@ Future<({
         pickedTreeStoreProvider.overrideWithValue(treeStore),
         safFolderPickerProvider.overrideWithValue(folderPicker),
         dateTimeFormatPreferenceStoreProvider.overrideWithValue(fmtStore),
+        languageOverrideStoreProvider.overrideWithValue(langStore),
       ],
       child: MaterialApp(
         locale: locale,
@@ -63,6 +70,7 @@ Future<({
     tree: treeStore,
     picker: folderPicker,
     fmt: fmtStore,
+    lang: langStore,
   );
 }
 
@@ -195,6 +203,59 @@ void main() {
         find.byType(DropdownButton<DateFormatChoice>),
       );
       expect(dropdown.value, DateFormatChoice.dmy);
+    });
+
+    testWidgets('the language label renders in en and de', (tester) async {
+      await pumpSettingsScreen(tester, locale: const Locale('en'));
+      var context = tester.element(find.byType(SettingsScreen));
+      expect(
+        find.text(AppLocalizations.of(context).settingsLanguageLabel),
+        findsOneWidget,
+      );
+
+      await pumpSettingsScreen(tester, locale: const Locale('de'));
+      context = tester.element(find.byType(SettingsScreen));
+      expect(
+        find.text(AppLocalizations.of(context).settingsLanguageLabel),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the language dropdown defaults to System when store is empty',
+        (tester) async {
+      await pumpSettingsScreen(tester, locale: const Locale('en'));
+
+      // An empty store resolves to follow-system (null override), so the
+      // dropdown sits on the System item.
+      final dropdown = tester.widget<DropdownButton<LanguageChoice>>(
+        find.byType(DropdownButton<LanguageChoice>),
+      );
+      expect(dropdown.value, LanguageChoice.system);
+    });
+
+    testWidgets('selecting German writes Locale(de) and reflects it (en)',
+        (tester) async {
+      final fakes = await pumpSettingsScreen(
+        tester,
+        locale: const Locale('en'),
+      );
+
+      final context = tester.element(find.byType(SettingsScreen));
+      final l10n = AppLocalizations.of(context);
+
+      // Open the language dropdown and pick the German option.
+      await tester.tap(find.byType(DropdownButton<LanguageChoice>));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(l10n.settingsLanguageGerman).last);
+      await tester.pumpAndSettle();
+
+      // The fake recorded the forced locale through the override store.
+      expect(fakes.lang.writes, contains(const Locale('de')));
+      // The dropdown reads the provider live, so it now reflects German.
+      final dropdown = tester.widget<DropdownButton<LanguageChoice>>(
+        find.byType(DropdownButton<LanguageChoice>),
+      );
+      expect(dropdown.value, LanguageChoice.german);
     });
   });
 }
