@@ -19,6 +19,13 @@
          reschedule pending prompts after a reboot — otherwise a reboot silently
          drops the scheduled prompt (boot reschedule is on-device UAT). -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+    <!-- Required on-device for the geo-tag ON capture path (M006/S04): the
+         project-owned android.location.* MethodChannel reads a last-known fix
+         to embed GPS EXIF. No play-services / firebase (R009/D037). Not
+         exercised by VM tests (on-device GPS-in-JPEG is the UAT inspection
+         surface). INTERNET is deliberately NOT declared here — it lives only in
+         the debug/profile manifests (R009 no-network). -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
     <application
         android:label="Zack"
         android:name="${applicationName}"
