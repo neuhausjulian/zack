@@ -439,6 +439,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open settings'**
   String get calendarSettingsTooltip;
+
+  /// Row title for the time-format chooser on the Settings screen (M006/S02). Lets the user pick whether rendered times use a 24-hour or 12-hour AM/PM clock, or follow the device default (DE: 'Zeitformat').
+  ///
+  /// In en, this message translates to:
+  /// **'Time format'**
+  String get settingsTimeFormatLabel;
+
+  /// Option label for the time-format chooser meaning the rendered clock follows the device's 24h/AM-PM setting (TimeFormatChoice.system). The pre-filled selection on a fresh install (DE: 'Systemstandard').
+  ///
+  /// In en, this message translates to:
+  /// **'System default'**
+  String get settingsTimeFormatSystem;
+
+  /// Option label for the time-format chooser forcing a 24-hour clock regardless of the device default (TimeFormatChoice.hour24; e.g. 13:05) (DE: '24-Stunden').
+  ///
+  /// In en, this message translates to:
+  /// **'24-hour'**
+  String get settingsTimeFormat24h;
+
+  /// Option label for the time-format chooser forcing a 12-hour AM/PM clock regardless of the device default (TimeFormatChoice.hour12; e.g. 1:05 PM) (DE: '12-Stunden (AM/PM)').
+  ///
+  /// In en, this message translates to:
+  /// **'12-hour (AM/PM)'**
+  String get settingsTimeFormat12h;
+
+  /// Row title for the date-format chooser on the Settings screen (M006/S02). Lets the user pick the field order for rendered dates, or follow the locale default (DE: 'Datumsformat').
+  ///
+  /// In en, this message translates to:
+  /// **'Date format'**
+  String get settingsDateFormatLabel;
+
+  /// Option label for the date-format chooser meaning rendered dates follow the active locale's default medium-date pattern (DateFormatChoice.system). The pre-filled selection on a fresh install (DE: 'Systemstandard').
+  ///
+  /// In en, this message translates to:
+  /// **'System default'**
+  String get settingsDateFormatSystem;
+
+  /// Option label for the date-format chooser forcing a year-month-day field order regardless of locale (DateFormatChoice.ymd; e.g. 2026-06-10) (DE: 'Jahr-Monat-Tag').
+  ///
+  /// In en, this message translates to:
+  /// **'Year-Month-Day'**
+  String get settingsDateFormatYmd;
+
+  /// Option label for the date-format chooser forcing a day-month-year field order regardless of locale (DateFormatChoice.dmy; e.g. 10.06.2026) (DE: 'Tag.Monat.Jahr').
+  ///
+  /// In en, this message translates to:
+  /// **'Day.Month.Year'**
+  String get settingsDateFormatDmy;
+
+  /// Option label for the date-format chooser forcing a month-day-year field order regardless of locale (DateFormatChoice.mdy; e.g. 06/10/2026) (DE: 'Monat/Tag/Jahr').
+  ///
+  /// In en, this message translates to:
+  /// **'Month/Day/Year'**
+  String get settingsDateFormatMdy;
 }
 
 class _AppLocalizationsDelegate

@@ -193,4 +193,31 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get calendarSettingsTooltip => 'Open settings';
+
+  @override
+  String get settingsTimeFormatLabel => 'Time format';
+
+  @override
+  String get settingsTimeFormatSystem => 'System default';
+
+  @override
+  String get settingsTimeFormat24h => '24-hour';
+
+  @override
+  String get settingsTimeFormat12h => '12-hour (AM/PM)';
+
+  @override
+  String get settingsDateFormatLabel => 'Date format';
+
+  @override
+  String get settingsDateFormatSystem => 'System default';
+
+  @override
+  String get settingsDateFormatYmd => 'Year-Month-Day';
+
+  @override
+  String get settingsDateFormatDmy => 'Day.Month.Year';
+
+  @override
+  String get settingsDateFormatMdy => 'Month/Day/Year';
 }
