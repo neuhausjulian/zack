@@ -6,6 +6,7 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zack/features/capture/data/location_source_provider.dart';
 import 'package:zack/features/capture/domain/camera_lens.dart';
 import 'package:zack/features/capture/domain/capture_state.dart';
 import 'package:zack/features/capture/domain/missed_reason.dart';
@@ -22,6 +23,7 @@ import '../../storage/data/fake_entry_reader.dart';
 import '../../storage/data/fake_entry_repository.dart';
 import '../../storage/data/fake_geo_tag_preference_store.dart';
 import '../data/fake_camera_platform.dart';
+import '../data/fake_location_source.dart';
 
 /// A [FakeEntryReader] wrapper that records every [deleteEntry] call so a
 /// review test can assert the controller deleted the just-persisted pair by day
@@ -96,6 +98,10 @@ void main() {
           // lens order + the two real files below.
           geoTagPreferenceStoreProvider
               .overrideWithValue(FakeGeoTagPreferenceStore(enabled: true)),
+          // Geo is ON, so the controller acquires a fix before persisting;
+          // inject a plugin-free fake (null fix -> un-tagged soft-fallback)
+          // so the real LocationSource MethodChannel never touches the VM.
+          locationSourceProvider.overrideWithValue(FakeLocationSource()),
           // persistRecord now reads the schedule state store to decide
           // scheduled-vs-spontaneous; a no-plan fake keeps the real
           // shared_preferences store off the VM and the capture spontaneous.
@@ -263,6 +269,10 @@ void main() {
           entryReaderProvider.overrideWithValue(reader),
           geoTagPreferenceStoreProvider
               .overrideWithValue(FakeGeoTagPreferenceStore(enabled: true)),
+          // Geo ON: inject the plugin-free fake (null fix -> un-tagged
+          // soft-fallback) so the review tests never reach the real
+          // LocationSource MethodChannel on the VM.
+          locationSourceProvider.overrideWithValue(FakeLocationSource()),
           scheduleStateStoreProvider
               .overrideWithValue(FakeScheduleStateStore()),
         ],
