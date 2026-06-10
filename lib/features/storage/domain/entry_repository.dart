@@ -151,3 +151,22 @@ class GeoStripFailed implements Exception {
   @override
   String toString() => 'GeoStripFailed${message == null ? '' : ': $message'}';
 }
+
+/// GPS metadata could not be embedded while geo was on.
+///
+/// Thrown by `embedGpsExif` when the JPEG cannot be decoded or re-encoded with
+/// the GPS tags applied. Mirrors [GeoStripFailed] as the typed byte-transform
+/// boundary error for the geo-ON path: the controller treats it as a soft
+/// failure (MEM116) — it falls back to persisting the un-tagged photo rather
+/// than stranding the capture — so a writer hiccup is a named, catchable
+/// outcome, never a raw ImageException. Plain Dart, no plugin import.
+class GeoEmbedFailed implements Exception {
+  /// Creates the geo-embed-failure error with an optional [message].
+  const GeoEmbedFailed([this.message]);
+
+  /// An optional description of the failure, surfaced in diagnostics.
+  final String? message;
+
+  @override
+  String toString() => 'GeoEmbedFailed${message == null ? '' : ': $message'}';
+}

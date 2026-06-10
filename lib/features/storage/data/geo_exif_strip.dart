@@ -13,10 +13,11 @@ import 'package:zack/features/storage/domain/entry_repository.dart';
 /// camera cannot be assumed never to embed location -- so this decodes, drops
 /// the entire GPS IFD, and re-encodes rather than merely declining to add tags.
 ///
-/// `package:image` is confined to {geo_exif_strip.dart, jpeg_thumbnail.dart}
-/// (D033): those two files are the only ones in the app permitted to import the
-/// codec (single-plugin-import discipline, mirroring RealCameraPlatform under
-/// D009), so nothing else pulls it in.
+/// `package:image` is confined to {geo_exif_strip.dart, jpeg_thumbnail.dart,
+/// geo_exif_embed.dart} (D033/MEM093): those three files are the only ones in
+/// the app permitted to import the codec (single-plugin-import discipline,
+/// mirroring RealCameraPlatform under D009), so nothing else pulls it in. The
+/// seam-discipline test now enforces this set statically.
 ///
 /// Throws [GeoStripFailed] when the bytes do not decode as a JPEG or re-encode
 /// fails: the strip is a privacy guarantee, so a failure must be loud rather

@@ -13,9 +13,10 @@ import 'package:image/image.dart' as image;
 /// This crosses the thumbnail through a pure-Dart downscale (D032/D033) so the
 /// resize is directly VM-provable without a device or a SAF round-trip.
 ///
-/// This is the SECOND sanctioned `package:image` importer — the codec is
-/// confined to {geo_exif_strip.dart, jpeg_thumbnail.dart} (D033) so nothing
-/// else pulls it in. Unlike `stripGpsExif` (a privacy guarantee that must
+/// This is a sanctioned `package:image` importer — the codec is confined to
+/// {geo_exif_strip.dart, jpeg_thumbnail.dart, geo_exif_embed.dart}
+/// (D033/MEM093) so nothing else pulls it in. Unlike `stripGpsExif` (a privacy
+/// guarantee that must
 /// fail LOUDLY), a thumbnail is cosmetic: every failure path here degrades to
 /// a PASSTHROUGH of the original [jpeg] bytes rather than throwing. A bad
 /// thumbnail must stay a quiet neutral cell, never an alarm surface — the
