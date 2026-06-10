@@ -493,6 +493,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Month/Day/Year'**
   String get settingsDateFormatMdy;
+
+  /// Row title for the in-app language override chooser on the Settings screen (M006/S03). Lets the user force DE or EN strings regardless of the device locale, or follow the system default (DE: 'Sprache').
+  ///
+  /// In en, this message translates to:
+  /// **'Language'**
+  String get settingsLanguageLabel;
+
+  /// Option label for the language chooser meaning the UI follows the device locale (LanguageChoice.system). The pre-filled selection on a fresh install (DE: 'Systemstandard').
+  ///
+  /// In en, this message translates to:
+  /// **'System default'**
+  String get settingsLanguageSystem;
+
+  /// Option label for the language chooser forcing German strings regardless of the device locale (LanguageChoice.german) (DE: 'Deutsch').
+  ///
+  /// In en, this message translates to:
+  /// **'German'**
+  String get settingsLanguageGerman;
+
+  /// Option label for the language chooser forcing English strings regardless of the device locale (LanguageChoice.english) (DE: 'Englisch').
+  ///
+  /// In en, this message translates to:
+  /// **'English'**
+  String get settingsLanguageEnglish;
 }
 
 class _AppLocalizationsDelegate

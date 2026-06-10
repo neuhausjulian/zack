@@ -220,4 +220,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsDateFormatMdy => 'Month/Day/Year';
+
+  @override
+  String get settingsLanguageLabel => 'Language';
+
+  @override
+  String get settingsLanguageSystem => 'System default';
+
+  @override
+  String get settingsLanguageGerman => 'German';
+
+  @override
+  String get settingsLanguageEnglish => 'English';
 }
