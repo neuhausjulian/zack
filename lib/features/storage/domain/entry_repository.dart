@@ -3,6 +3,7 @@
 
 import 'package:zack/features/capture/domain/capture_record.dart';
 import 'package:zack/features/scheduling/domain/punctuality.dart';
+import 'package:zack/features/storage/domain/gps_fix.dart';
 
 /// The app-level port the capture flow uses to persist one [CaptureRecord].
 ///
@@ -28,6 +29,21 @@ abstract interface class EntryRepository {
   /// the reserved entry.json `punctuality` slot is filled additively at
   /// schemaVersion 1; when null (a spontaneous capture) the slot stays null.
   ///
+  /// GPS handling (the geo-tag ON path, R009/MEM116) is driven by [geoEnabled]
+  /// and the optional [fix], additive like [punctuality]:
+  /// - when [geoEnabled] and [fix] is non-null, the fix's lat/lon are embedded
+  ///   into the photo's GPS EXIF via `embedGpsExif`;
+  /// - when [geoEnabled] and [fix] is null (no fix obtainable — denied, timed
+  ///   out, or no provider), the photo is written UN-TAGGED: a missing fix is a
+  ///   soft outcome, never an abort, so the capture is never stranded;
+  /// - when not [geoEnabled], all GPS metadata is stripped via `stripGpsExif`.
+  ///
+  /// The two byte-transform failures are asymmetric by privacy intent:
+  /// [GeoEmbedFailed] (geo on, embed failed) is handled SOFTLY by the adapter —
+  /// it falls back to the un-tagged bytes rather than aborting — whereas
+  /// [GeoStripFailed] (geo off, strip failed) ABORTS the persist rather than
+  /// risk leaking location.
+  ///
   /// Throws [StorageNoFolderPicked] when no destination tree has been chosen,
   /// [StorageFolderUnreachable] when the chosen tree cannot be opened,
   /// [StorageWriteFailed] when a photo or entry.json write fails, or
@@ -36,6 +52,7 @@ abstract interface class EntryRepository {
     CaptureRecord record, {
     required bool geoEnabled,
     Punctuality? punctuality,
+    GpsFix? fix,
   });
 
   /// Records a neutral missed entry for an unanswered scheduled prompt planned
