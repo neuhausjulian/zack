@@ -427,6 +427,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Photo unavailable'**
   String get dayDetailMissingFrameLabel;
+
+  /// App-bar title for the dedicated Settings screen (M006/S01) reached from the calendar home. Kept distinct from onboardingSettingsHeading so the screen title can diverge from the onboarding sub-heading later (DE: 'Einstellungen').
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get settingsScreenTitle;
+
+  /// Tooltip for the settings button in the calendar app bar that opens the Settings screen (M006/S01); mirrors the calendarCaptureTooltip @-description style (DE: 'Einstellungen oeffnen').
+  ///
+  /// In en, this message translates to:
+  /// **'Open settings'**
+  String get calendarSettingsTooltip;
 }
 
 class _AppLocalizationsDelegate

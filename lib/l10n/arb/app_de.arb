@@ -54,5 +54,7 @@
   "dayDetailNoteSavedLabel": "Notiz gespeichert",
   "dayDetailNoteSaveFailedLabel": "Notiz konnte nicht gespeichert werden. Erneut versuchen.",
   "dayDetailNoPhotoLabel": "Kein Foto für diesen Tag",
-  "dayDetailMissingFrameLabel": "Foto nicht verfügbar"
+  "dayDetailMissingFrameLabel": "Foto nicht verfügbar",
+  "settingsScreenTitle": "Einstellungen",
+  "calendarSettingsTooltip": "Einstellungen öffnen"
 }

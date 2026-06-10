@@ -229,5 +229,13 @@
   "dayDetailMissingFrameLabel": "Photo unavailable",
   "@dayDetailMissingFrameLabel": {
     "description": "Neutral Semantics label for the missing-frame placeholder shown on the day-detail flip-card (S04) when a lens's frame bytes are null (missing/unreadable). Never alarm-styled — a missing frame is rendered as a calm placeholder, not an error."
+  },
+  "settingsScreenTitle": "Settings",
+  "@settingsScreenTitle": {
+    "description": "App-bar title for the dedicated Settings screen (M006/S01) reached from the calendar home. Kept distinct from onboardingSettingsHeading so the screen title can diverge from the onboarding sub-heading later (DE: 'Einstellungen')."
+  },
+  "calendarSettingsTooltip": "Open settings",
+  "@calendarSettingsTooltip": {
+    "description": "Tooltip for the settings button in the calendar app bar that opens the Settings screen (M006/S01); mirrors the calendarCaptureTooltip @-description style (DE: 'Einstellungen oeffnen')."
   }
 }

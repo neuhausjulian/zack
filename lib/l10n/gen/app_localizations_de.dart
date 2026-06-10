@@ -187,4 +187,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get dayDetailMissingFrameLabel => 'Foto nicht verfügbar';
+
+  @override
+  String get settingsScreenTitle => 'Einstellungen';
+
+  @override
+  String get calendarSettingsTooltip => 'Einstellungen öffnen';
 }
