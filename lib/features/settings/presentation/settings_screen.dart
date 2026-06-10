@@ -1,0 +1,130 @@
+// Copyright 2026 The Zack Authors.
+// SPDX-License-Identifier: Apache-2.0
+
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:zack/core/theme/app_theme.dart';
+import 'package:zack/features/storage/data/geo_tag_preference_store_provider.dart';
+import 'package:zack/features/storage/data/picked_tree_store_provider.dart';
+import 'package:zack/features/storage/data/saf_folder_picker_provider.dart';
+import 'package:zack/l10n/gen/app_localizations.dart';
+
+/// A stable [Key] for the settings screen root, so the composition-root boot
+/// test (T03) can assert a completed install can reach `/settings` (mirrors
+/// `onboardingScreenKey` at onboarding_screen.dart:23).
+const Key settingsScreenKey = ValueKey('settings-screen');
+
+/// The dedicated settings surface (M006): the geo-tag preference toggle and the
+/// storage-folder pick, lifted out of onboarding's terminal step into a screen
+/// reachable from the calendar home app bar.
+///
+/// Reads and writes the SAME single-source-of-truth stores onboarding uses
+/// ([geoTagPreferenceStoreProvider] / [pickedTreeStoreProvider]) -- no parallel
+/// preference path (R009/R006). The geo switch is off by default until the
+/// stored value resolves; the folder row shows a calm, never-alarm status line
+/// and opens [safFolderPickerProvider] on tap, persisting a non-null grant. All
+/// side effects run through providers, so the screen mounts under the VM with
+/// the same fakes that prove the storage slices.
+class SettingsScreen extends ConsumerStatefulWidget {
+  /// Creates the settings screen.
+  const SettingsScreen({super.key});
+
+  @override
+  ConsumerState<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends ConsumerState<SettingsScreen> {
+  /// Whether a storage folder is currently picked, mirrored into local state so
+  /// the status line updates the instant a pick is written without a provider
+  /// rebuild. Null until the first read resolves.
+  bool? _hasFolder;
+
+  /// The off-by-default geo preference, mirrored locally so flipping the switch
+  /// is reflected immediately. Null until the first read resolves.
+  bool? _geoEnabled;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadState());
+  }
+
+  Future<void> _loadState() async {
+    final uri = await ref.read(pickedTreeStoreProvider).readTreeUri();
+    final geo = await ref.read(geoTagPreferenceStoreProvider).readGeoEnabled();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _hasFolder = uri != null;
+      _geoEnabled = geo;
+    });
+  }
+
+  Future<void> _toggleGeo({required bool enabled}) async {
+    await ref
+        .read(geoTagPreferenceStoreProvider)
+        .writeGeoEnabled(enabled: enabled);
+    if (!mounted) {
+      return;
+    }
+    setState(() => _geoEnabled = enabled);
+  }
+
+  Future<void> _pickFolder() async {
+    final uri = await ref.read(safFolderPickerProvider).pickTree();
+    if (uri == null) {
+      // Cancelled -- leave the current state unchanged.
+      return;
+    }
+    await ref.read(pickedTreeStoreProvider).writeTreeUri(uri);
+    if (!mounted) {
+      return;
+    }
+    setState(() => _hasFolder = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final zack = Theme.of(context).extension<ZackColors>()!;
+    final hasFolder = _hasFolder ?? false;
+
+    return Scaffold(
+      key: settingsScreenKey,
+      appBar: AppBar(title: Text(l10n.settingsScreenTitle)),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            // Off by default until the stored value resolves
+            // (R009/FR-36/FR-37).
+            SwitchListTile(
+              title: Text(l10n.captureGeoToggleLabel),
+              value: _geoEnabled ?? false,
+              onChanged: (value) => unawaited(_toggleGeo(enabled: value)),
+            ),
+            // Folder pick: a neutral status line plus the picker button.
+            // Picking is optional -- a capture still falls back to the
+            // in-capture prompt -- so the not-yet-picked state is calm, never
+            // an error (R006).
+            ListTile(
+              title: Text(
+                hasFolder
+                    ? l10n.onboardingFolderSelectedLabel
+                    : l10n.onboardingFolderNotSelectedLabel,
+                style: TextStyle(color: hasFolder ? null : zack.missed),
+              ),
+              trailing: ElevatedButton(
+                onPressed: () => unawaited(_pickFolder()),
+                child: Text(l10n.captureFolderPickButton),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
