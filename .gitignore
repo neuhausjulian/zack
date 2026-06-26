@@ -162,3 +162,7 @@ target/
 vendor/
 .cache/
 tmp/
+
+# Agent skills tooling (locally installed, not app source)
+.agents/
+skills-lock.json
