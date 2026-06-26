@@ -3,16 +3,19 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:saf_stream/saf_stream.dart';
 import 'package:saf_util/saf_util.dart';
 import 'package:zack/features/capture/domain/camera_lens.dart';
 import 'package:zack/features/capture/domain/capture_record.dart';
 import 'package:zack/features/scheduling/domain/punctuality.dart';
+import 'package:zack/features/storage/data/geo_exif_embed.dart';
 import 'package:zack/features/storage/data/geo_exif_strip.dart';
 import 'package:zack/features/storage/data/picked_tree_store.dart';
 import 'package:zack/features/storage/domain/entry_json.dart';
 import 'package:zack/features/storage/domain/entry_repository.dart';
+import 'package:zack/features/storage/domain/gps_fix.dart';
 
 /// The production [EntryRepository] adapter over `saf_util` + `saf_stream`.
 ///
@@ -41,8 +44,8 @@ class RealEntryRepository implements EntryRepository {
     this._store, {
     SafUtil? safUtil,
     SafStream? safStream,
-  })  : _safUtil = safUtil ?? SafUtil(),
-        _safStream = safStream ?? SafStream();
+  }) : _safUtil = safUtil ?? SafUtil(),
+       _safStream = safStream ?? SafStream();
 
   final PickedTreeStore _store;
   final SafUtil _safUtil;
@@ -53,6 +56,7 @@ class RealEntryRepository implements EntryRepository {
     CaptureRecord record, {
     required bool geoEnabled,
     Punctuality? punctuality,
+    GpsFix? fix,
   }) async {
     // Resolve the durably-stored tree URI; its absence is the "no folder
     // picked yet" state S03 maps to a neutral choose-a-folder prompt.
@@ -97,9 +101,14 @@ class RealEntryRepository implements EntryRepository {
     for (final frame in record.frames) {
       final fileName = entryFileName(record.startedAt, frame.lens);
       final sourceBytes = await File(frame.filePath).readAsBytes();
-      // stripGpsExif throws GeoStripFailed on a strip failure; let it
-      // propagate so persist aborts rather than leaking a geotagged photo.
-      final outBytes = geoEnabled ? sourceBytes : stripGpsExif(sourceBytes);
+      // Geo ON: embed the fix when present (soft-fallback to the un-tagged
+      // source bytes on a missing fix or a GeoEmbedFailed hiccup, so a writer
+      // problem never strands the capture). Geo OFF: stripGpsExif throws
+      // GeoStripFailed on a strip failure; let it propagate so persist ABORTS
+      // rather than leaking a geotagged photo — the asymmetry is by design.
+      final outBytes = geoEnabled
+          ? (fix == null ? sourceBytes : _embedOrFallback(sourceBytes, fix))
+          : stripGpsExif(sourceBytes);
       try {
         await _safStream.writeFileBytes(
           dayDirUri,
@@ -184,8 +193,9 @@ class RealEntryRepository implements EntryRepository {
     // ONLY the entry.json commit marker — no photos. frames:[] + missed:true is
     // the durable, inspectable on-disk record of a rolled-over miss.
     final entryJsonName = entryJsonFileName(plannedAt);
-    final entryJson = const JsonEncoder.withIndent('  ')
-        .convert(entryJsonMissed(plannedAt));
+    final entryJson = const JsonEncoder.withIndent(
+      '  ',
+    ).convert(entryJsonMissed(plannedAt));
     try {
       await _safStream.writeFileBytes(
         dayDirUri,
@@ -205,6 +215,22 @@ class RealEntryRepository implements EntryRepository {
       frontFile: '',
       entryFile: '$dayFolder/$entryJsonName',
     );
+  }
+
+  /// Embeds [fix] into [sourceBytes] via `embedGpsExif`, soft-falling-back to
+  /// the un-tagged [sourceBytes] if the writer throws [GeoEmbedFailed]
+  /// (MEM116).
+  ///
+  /// This is the geo-ON inverse of the geo-OFF `stripGpsExif` abort: a writer
+  /// hiccup with geo on is opportunistic, so we keep the capture (un-tagged)
+  /// rather than stranding the user — privacy is only at stake with geo OFF,
+  /// where strip failure must abort.
+  Uint8List _embedOrFallback(Uint8List sourceBytes, GpsFix fix) {
+    try {
+      return embedGpsExif(sourceBytes, fix);
+    } on GeoEmbedFailed {
+      return sourceBytes;
+    }
   }
 
   /// The YYYY-MM-DD per-day folder name for [instant], computed in UTC so the

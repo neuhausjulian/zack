@@ -101,6 +101,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             tooltip: l10n.calendarCaptureTooltip,
             onPressed: () => context.go('/capture'),
           ),
+          IconButton(
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: l10n.calendarSettingsTooltip,
+            onPressed: () => context.go('/settings'),
+          ),
         ],
       ),
       body: PageView.builder(

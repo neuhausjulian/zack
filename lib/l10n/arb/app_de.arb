@@ -54,5 +54,20 @@
   "dayDetailNoteSavedLabel": "Notiz gespeichert",
   "dayDetailNoteSaveFailedLabel": "Notiz konnte nicht gespeichert werden. Erneut versuchen.",
   "dayDetailNoPhotoLabel": "Kein Foto für diesen Tag",
-  "dayDetailMissingFrameLabel": "Foto nicht verfügbar"
+  "dayDetailMissingFrameLabel": "Foto nicht verfügbar",
+  "settingsScreenTitle": "Einstellungen",
+  "calendarSettingsTooltip": "Einstellungen öffnen",
+  "settingsTimeFormatLabel": "Zeitformat",
+  "settingsTimeFormatSystem": "Systemstandard",
+  "settingsTimeFormat24h": "24-Stunden",
+  "settingsTimeFormat12h": "12-Stunden (AM/PM)",
+  "settingsDateFormatLabel": "Datumsformat",
+  "settingsDateFormatSystem": "Systemstandard",
+  "settingsDateFormatYmd": "Jahr-Monat-Tag",
+  "settingsDateFormatDmy": "Tag.Monat.Jahr",
+  "settingsDateFormatMdy": "Monat/Tag/Jahr",
+  "settingsLanguageLabel": "Sprache",
+  "settingsLanguageSystem": "Systemstandard",
+  "settingsLanguageGerman": "Deutsch",
+  "settingsLanguageEnglish": "Englisch"
 }

@@ -11,6 +11,9 @@ import 'package:zack/core/theme/app_primitives.dart';
 import 'package:zack/core/theme/app_theme.dart';
 import 'package:zack/features/capture/domain/camera_lens.dart';
 import 'package:zack/features/diary/presentation/day_detail_controller.dart';
+import 'package:zack/features/settings/domain/date_time_format_choice.dart';
+import 'package:zack/features/settings/domain/date_time_formatter.dart';
+import 'package:zack/features/storage/data/date_time_format_preference_store_provider.dart';
 import 'package:zack/features/storage/data/entry_reader_provider.dart';
 import 'package:zack/features/storage/domain/entry_reader.dart';
 import 'package:zack/l10n/gen/app_localizations.dart';
@@ -47,6 +50,37 @@ class DayDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
+  /// The persisted clock-format choice, loaded in [initState] (mirroring
+  /// `SettingsScreen._loadState`). Defaults to [TimeFormatChoice.system] until
+  /// the async read resolves, so the first frame never renders a wrong format.
+  TimeFormatChoice _timeChoice = TimeFormatChoice.system;
+
+  /// The persisted date-format choice, loaded in [initState]. Defaults to
+  /// [DateFormatChoice.system] until the async read resolves.
+  DateFormatChoice _dateChoice = DateFormatChoice.system;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadFormatChoices());
+  }
+
+  /// Loads the persisted date/time format choices through the same store seam
+  /// the Settings rows write (T01/T02), so the day-detail header and per-capture
+  /// time lines reflect the user's choice. Defaults stand until this resolves.
+  Future<void> _loadFormatChoices() async {
+    final store = ref.read(dateTimeFormatPreferenceStoreProvider);
+    final time = await store.readTimeFormat();
+    final date = await store.readDateFormat();
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _timeChoice = time;
+      _dateChoice = date;
+    });
+  }
+
   /// Navigates to the day adjacent to the current day in the seam's
   /// chronological [EntryReader.listDays] ordering: [forward] true steps to the
   /// next (later) day, false to the previous (earlier) day. A no-op at the ends
@@ -81,6 +115,8 @@ class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final detail = ref.watch(dayDetailProvider(widget.dayFolder));
+    final locale = Localizations.localeOf(context).toString();
+    final systemUses24h = MediaQuery.alwaysUse24HourFormatOf(context);
 
     return Scaffold(
       appBar: AppBar(
@@ -89,7 +125,7 @@ class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
           tooltip: l10n.dayDetailBackLabel,
           onPressed: () => _back(context),
         ),
-        title: Text(_dateHeader(widget.dayFolder)),
+        title: Text(_dateHeader(widget.dayFolder, locale)),
       ),
       body: GestureDetector(
         // Route-driven day stepping: a horizontal fling navigates to the
@@ -110,7 +146,14 @@ class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
           // An unexpected read error still renders neutrally: a single empty
           // no-photo panel, never an alarm surface.
           error: (_, _) => _EmptyDayPanel(label: l10n.dayDetailNoPhotoLabel),
-          data: (views) => _body(context, l10n, widget.dayFolder, views),
+          data: (views) => _body(
+            context,
+            l10n,
+            widget.dayFolder,
+            views,
+            locale: locale,
+            systemUses24h: systemUses24h,
+          ),
         ),
       ),
     );
@@ -122,8 +165,10 @@ class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
     BuildContext context,
     AppLocalizations l10n,
     String dayFolder,
-    List<DayDetailView> views,
-  ) {
+    List<DayDetailView> views, {
+    required String locale,
+    required bool systemUses24h,
+  }) {
     if (views.isEmpty) {
       return _EmptyDayPanel(label: l10n.dayDetailNoPhotoLabel);
     }
@@ -141,15 +186,33 @@ class _DayDetailScreenState extends ConsumerState<DayDetailScreen> {
           key: ValueKey('pair-${view.entryFile}-$index'),
           dayFolder: dayFolder,
           view: view,
+          timeChoice: _timeChoice,
+          locale: locale,
+          systemUses24h: systemUses24h,
         );
       },
     );
   }
 
-  /// A date header from the YYYY-MM-DD [dayFolder]: returns the folder verbatim
-  /// (already the wall-clock date) so the header stays correct without
-  /// re-parsing — the test asserts the folder string is present.
-  String _dateHeader(String dayFolder) => dayFolder;
+  /// A formatted date header from the YYYY-MM-DD [dayFolder], rendered through
+  /// [formatDate] honoring the user's persisted [DateFormatChoice].
+  ///
+  /// The folder is the wall-clock date string; we parse it to a [DateTime] and
+  /// route it through the pure formatter so the header reflects the chosen
+  /// field order (or the locale default for `system`). A non-parseable folder
+  /// falls back to the raw string so a malformed route never blanks the title.
+  ///
+  /// Scope note (per S02 research): the date-format choice is applied only to
+  /// this clearest user-visible date header. The calendar month label and the
+  /// month-grid weekday chrome stay on locale defaults — formatting that chrome
+  /// to a fixed field order would read as noise, not as the user's date.
+  String _dateHeader(String dayFolder, String locale) {
+    final date = DateTime.tryParse('${dayFolder}T00:00:00');
+    if (date == null) {
+      return dayFolder;
+    }
+    return formatDate(date, choice: _dateChoice, locale: locale);
+  }
 }
 
 /// The local save lifecycle of a pair's note editor, surfaced as inspectable
@@ -177,10 +240,29 @@ enum _SaveState {
 /// independently. The note write targets THIS pair's marker
 /// ([DayDetailView.entryFile]) via [EntryReader.writeNoteForCapture].
 class _PairCard extends ConsumerStatefulWidget {
-  const _PairCard({required this.dayFolder, required this.view, super.key});
+  const _PairCard({
+    required this.dayFolder,
+    required this.view,
+    required this.timeChoice,
+    required this.locale,
+    required this.systemUses24h,
+    super.key,
+  });
 
   final String dayFolder;
   final DayDetailView view;
+
+  /// The persisted clock-format choice this card's per-capture time line
+  /// renders through [formatTime].
+  final TimeFormatChoice timeChoice;
+
+  /// The locale string passed to [formatTime] so the AM/PM marker and separators
+  /// follow the active locale.
+  final String locale;
+
+  /// The device's 24h/12h clock setting, consulted only when [timeChoice] is
+  /// [TimeFormatChoice.system].
+  final bool systemUses24h;
 
   @override
   ConsumerState<_PairCard> createState() => _PairCardState();
@@ -289,6 +371,23 @@ class _PairCardState extends ConsumerState<_PairCard> {
     final view = widget.view;
     final hasPhoto = view.entry.state == DayState.hasPhoto;
 
+    // The per-capture time-of-day line, rendered from the capture's startedAt
+    // through the chosen clock format. Scoped to has-photo pairs: only a real
+    // capture has a meaningful capture instant to stamp — a no-photo / missed
+    // pair has nothing to time. GUARDED on the parsed entry: a corrupt pair (no
+    // parsed entry) has no startedAt, so the time line is omitted rather than
+    // crashing — the absence is the observable failure signal (R010), never an
+    // alarm surface.
+    final parsedEntry = view.entry.entry;
+    final timeLabel = (hasPhoto && parsedEntry != null)
+        ? formatTime(
+            parsedEntry.startedAt,
+            choice: widget.timeChoice,
+            locale: widget.locale,
+            systemUses24h: widget.systemUses24h,
+          )
+        : null;
+
     final photoRegion = hasPhoto
         ? _FlipCard(
             largeLens: _largeLens,
@@ -307,6 +406,17 @@ class _PairCardState extends ConsumerState<_PairCard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // The per-capture time-of-day, in the chosen clock format. Omitted for
+        // a corrupt pair (timeLabel null) so a missing entry never crashes the
+        // card.
+        if (timeLabel != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: AppPrimitives.space2),
+            child: Text(
+              timeLabel,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
         Stack(
           children: [
             SizedBox(height: 360, child: photoRegion),

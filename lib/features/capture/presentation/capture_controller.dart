@@ -3,6 +3,8 @@
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:zack/features/capture/data/camera_platform.dart';
+import 'package:zack/features/capture/data/location_source.dart';
+import 'package:zack/features/capture/data/location_source_provider.dart';
 import 'package:zack/features/capture/data/real_camera_platform.dart';
 import 'package:zack/features/capture/domain/camera_lens.dart';
 import 'package:zack/features/capture/domain/capture_record.dart';
@@ -16,6 +18,7 @@ import 'package:zack/features/storage/data/entry_repository_provider.dart';
 import 'package:zack/features/storage/data/geo_tag_preference_store_provider.dart';
 import 'package:zack/features/storage/domain/entry_json.dart';
 import 'package:zack/features/storage/domain/entry_repository.dart';
+import 'package:zack/features/storage/domain/gps_fix.dart';
 
 part 'capture_controller.g.dart';
 
@@ -217,6 +220,16 @@ class CaptureController extends _$CaptureController {
   /// The controller only reads providers, so it stays plugin-free: the four
   /// typed errors are translated into observable states here rather than
   /// thrown.
+  ///
+  /// Geo-tag ON path (R009/MEM116): when geo is enabled the controller
+  /// acquires a best-effort [GpsFix] through the [LocationSource] port BEFORE
+  /// persisting, then hands it to `persist`. Acquisition is opportunistic — a
+  /// null fix or a typed [LocationPermissionDenied] /
+  /// [LocationPermissionPermanentlyDenied] is folded to a null fix (the photo
+  /// is written un-tagged) rather than converted to a missed/failed state, so a
+  /// denied or absent location never strands the capture. The fix is acquired
+  /// ONLY when geo is on, keeping the geo-OFF path (and its proven
+  /// GeoStripFailed abort) byte-for-byte unchanged.
   Future<void> persistRecord(CaptureRecord record) async {
     final repo = ref.read(entryRepositoryProvider);
     final store = ref.read(geoTagPreferenceStoreProvider);
@@ -225,13 +238,29 @@ class CaptureController extends _$CaptureController {
     state = const CaptureState.persisting();
     final geoEnabled = await store.readGeoEnabled();
 
+    // Geo ON: acquire an opportunistic fix. A denied/permanently-denied
+    // permission or any null outcome folds to a null fix — geo is
+    // opportunistic, so the capture still proceeds (un-tagged) rather than
+    // landing on a missed or failed state. The fix is NOT acquired when geo is
+    // off, so the strip path is untouched.
+    GpsFix? fix;
+    if (geoEnabled) {
+      try {
+        fix = await ref.read(locationSourceProvider).currentFix();
+      } on LocationPermissionDenied {
+        fix = null;
+      } on LocationPermissionPermanentlyDenied {
+        fix = null;
+      }
+    }
+
     // Scheduled-vs-spontaneous discriminator (D023, R001): if a plan exists for
     // this capture's local calendar date, this capture answers it — compute its
     // punctuality against the planned instant. Otherwise the capture is
     // spontaneous and the slot stays null.
     final planned = await scheduleStore.readPlanned();
-    final answersPlan = planned != null &&
-        _isSameLocalDay(planned.forDate, record.startedAt);
+    final answersPlan =
+        planned != null && _isSameLocalDay(planned.forDate, record.startedAt);
     final punctuality = answersPlan
         ? computePunctuality(planned.plannedAt, record.startedAt)
         : null;
@@ -241,6 +270,7 @@ class CaptureController extends _$CaptureController {
         record,
         geoEnabled: geoEnabled,
         punctuality: punctuality,
+        fix: geoEnabled ? fix : null,
       );
       // The pair is durably saved; land on the REVIEW surface (keep is the
       // default) so the user can keep / delete / retake (M005 UAT round 3).

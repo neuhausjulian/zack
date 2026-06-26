@@ -6,6 +6,7 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:zack/features/capture/data/location_source_provider.dart';
 import 'package:zack/features/capture/domain/capture_state.dart';
 import 'package:zack/features/capture/presentation/capture_controller.dart';
 import 'package:zack/features/scheduling/data/schedule_state_store.dart';
@@ -18,6 +19,7 @@ import 'package:zack/features/storage/domain/entry_json.dart';
 import '../../scheduling/data/fake_schedule_state_store.dart';
 import '../../storage/data/fake_entry_repository.dart';
 import '../../storage/data/fake_geo_tag_preference_store.dart';
+import '../data/fake_location_source.dart';
 import 'capture_persist_test.dart';
 
 /// Reads the single committed entry.json under the fake repo's [tree] and
@@ -55,6 +57,11 @@ ProviderContainer buildContainer({
       // straight through — keeps this test focused on the punctuality wiring.
       geoTagPreferenceStoreProvider
           .overrideWithValue(FakeGeoTagPreferenceStore(enabled: true)),
+      // Geo ON: inject the plugin-free fake (null fix -> un-tagged
+      // soft-fallback) so the real LocationSource MethodChannel never touches
+      // the VM. This test asserts punctuality wiring, not geo, so a null fix
+      // is fine.
+      locationSourceProvider.overrideWithValue(FakeLocationSource()),
       scheduleStateStoreProvider.overrideWithValue(scheduleStore),
     ],
   );

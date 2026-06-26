@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:zack/core/theme/app_theme.dart';
+import 'package:zack/features/capture/data/location_source_provider.dart';
 import 'package:zack/features/capture/domain/capture_state.dart';
 import 'package:zack/features/capture/presentation/capture_controller.dart';
 import 'package:zack/features/capture/presentation/capture_screen.dart';
@@ -21,6 +22,7 @@ import '../../storage/data/fake_entry_reader.dart';
 import '../../storage/data/fake_entry_repository.dart';
 import '../../storage/data/fake_geo_tag_preference_store.dart';
 import '../data/fake_camera_platform.dart';
+import '../data/fake_location_source.dart';
 
 /// Pumps [CaptureScreen] over a [FakeCameraPlatform] override so the camera
 /// preview/capture seam resolves to deterministic, hardware-free fakes (the
@@ -35,8 +37,11 @@ import '../data/fake_camera_platform.dart';
 /// the VM). When [entryRepository] is supplied, the schedule-state seam is also
 /// overridden (a no-plan [FakeScheduleStateStore] by default, or the provided
 /// [scheduleStore]) so persistRecord's scheduled-vs-spontaneous read never
-/// touches the shared_preferences-backed real store under the VM. Tests that
-/// only exercise idle/missed states (no persist) can omit them.
+/// touches the shared_preferences-backed real store under the VM. The
+/// `LocationSource` seam is overridden alongside it (a null-fix
+/// [FakeLocationSource]) so the geo-ON persist path never reaches the real
+/// LocationManager MethodChannel under the VM. Tests that only exercise
+/// idle/missed states (no persist) can omit them.
 Future<void> pumpCaptureScreen(
   WidgetTester tester, {
   required Locale locale,
@@ -59,6 +64,8 @@ Future<void> pumpCaptureScreen(
         if (entryRepository != null)
           scheduleStateStoreProvider
               .overrideWithValue(scheduleStore ?? FakeScheduleStateStore()),
+        if (entryRepository != null)
+          locationSourceProvider.overrideWithValue(FakeLocationSource()),
       ],
       child: MaterialApp(
         locale: locale,

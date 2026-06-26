@@ -39,9 +39,24 @@ void main() {
     'package:shared_preferences': {
       'lib/features/storage/data/shared_prefs_picked_tree_store.dart',
       'lib/features/storage/data/shared_prefs_geo_tag_preference_store.dart',
+      // S02/M006: the production date/time format read+write adapter. The only
+      // new file translating the prefs plugin into the format-choice seam.
+      'lib/features/storage/data/shared_prefs_date_time_format_preference_store.dart',
+      // S03/M006: the production language-override read+write adapter. The only
+      // new file translating the prefs plugin into the language-override seam.
+      'lib/features/storage/data/shared_prefs_language_override_store.dart',
       'lib/features/scheduling/data/shared_prefs_schedule_config_store.dart',
       'lib/features/scheduling/data/shared_prefs_schedule_state_store.dart',
       'lib/features/onboarding/data/shared_prefs_onboarding_store.dart',
+    },
+    // D033/MEM093: the package:image JPEG codec is confined to the three
+    // data-layer byte-transform files — GPS strip (geo-off privacy guarantee),
+    // thumbnail downscale, and GPS embed (geo-on path) — so the codec never
+    // leaks into the read adapter, controller, or presentation layers.
+    'package:image': {
+      'lib/features/storage/data/geo_exif_strip.dart',
+      'lib/features/storage/data/jpeg_thumbnail.dart',
+      'lib/features/storage/data/geo_exif_embed.dart',
     },
     // D020/MEM023: the notification + timezone plugins are confined to the
     // single real adapter so the scheduling/notification core stays plugin-free.

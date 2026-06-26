@@ -229,5 +229,65 @@
   "dayDetailMissingFrameLabel": "Photo unavailable",
   "@dayDetailMissingFrameLabel": {
     "description": "Neutral Semantics label for the missing-frame placeholder shown on the day-detail flip-card (S04) when a lens's frame bytes are null (missing/unreadable). Never alarm-styled — a missing frame is rendered as a calm placeholder, not an error."
+  },
+  "settingsScreenTitle": "Settings",
+  "@settingsScreenTitle": {
+    "description": "App-bar title for the dedicated Settings screen (M006/S01) reached from the calendar home. Kept distinct from onboardingSettingsHeading so the screen title can diverge from the onboarding sub-heading later (DE: 'Einstellungen')."
+  },
+  "calendarSettingsTooltip": "Open settings",
+  "@calendarSettingsTooltip": {
+    "description": "Tooltip for the settings button in the calendar app bar that opens the Settings screen (M006/S01); mirrors the calendarCaptureTooltip @-description style (DE: 'Einstellungen oeffnen')."
+  },
+  "settingsTimeFormatLabel": "Time format",
+  "@settingsTimeFormatLabel": {
+    "description": "Row title for the time-format chooser on the Settings screen (M006/S02). Lets the user pick whether rendered times use a 24-hour or 12-hour AM/PM clock, or follow the device default (DE: 'Zeitformat')."
+  },
+  "settingsTimeFormatSystem": "System default",
+  "@settingsTimeFormatSystem": {
+    "description": "Option label for the time-format chooser meaning the rendered clock follows the device's 24h/AM-PM setting (TimeFormatChoice.system). The pre-filled selection on a fresh install (DE: 'Systemstandard')."
+  },
+  "settingsTimeFormat24h": "24-hour",
+  "@settingsTimeFormat24h": {
+    "description": "Option label for the time-format chooser forcing a 24-hour clock regardless of the device default (TimeFormatChoice.hour24; e.g. 13:05) (DE: '24-Stunden')."
+  },
+  "settingsTimeFormat12h": "12-hour (AM/PM)",
+  "@settingsTimeFormat12h": {
+    "description": "Option label for the time-format chooser forcing a 12-hour AM/PM clock regardless of the device default (TimeFormatChoice.hour12; e.g. 1:05 PM) (DE: '12-Stunden (AM/PM)')."
+  },
+  "settingsDateFormatLabel": "Date format",
+  "@settingsDateFormatLabel": {
+    "description": "Row title for the date-format chooser on the Settings screen (M006/S02). Lets the user pick the field order for rendered dates, or follow the locale default (DE: 'Datumsformat')."
+  },
+  "settingsDateFormatSystem": "System default",
+  "@settingsDateFormatSystem": {
+    "description": "Option label for the date-format chooser meaning rendered dates follow the active locale's default medium-date pattern (DateFormatChoice.system). The pre-filled selection on a fresh install (DE: 'Systemstandard')."
+  },
+  "settingsDateFormatYmd": "Year-Month-Day",
+  "@settingsDateFormatYmd": {
+    "description": "Option label for the date-format chooser forcing a year-month-day field order regardless of locale (DateFormatChoice.ymd; e.g. 2026-06-10) (DE: 'Jahr-Monat-Tag')."
+  },
+  "settingsDateFormatDmy": "Day.Month.Year",
+  "@settingsDateFormatDmy": {
+    "description": "Option label for the date-format chooser forcing a day-month-year field order regardless of locale (DateFormatChoice.dmy; e.g. 10.06.2026) (DE: 'Tag.Monat.Jahr')."
+  },
+  "settingsDateFormatMdy": "Month/Day/Year",
+  "@settingsDateFormatMdy": {
+    "description": "Option label for the date-format chooser forcing a month-day-year field order regardless of locale (DateFormatChoice.mdy; e.g. 06/10/2026) (DE: 'Monat/Tag/Jahr')."
+  },
+  "settingsLanguageLabel": "Language",
+  "@settingsLanguageLabel": {
+    "description": "Row title for the in-app language override chooser on the Settings screen (M006/S03). Lets the user force DE or EN strings regardless of the device locale, or follow the system default (DE: 'Sprache')."
+  },
+  "settingsLanguageSystem": "System default",
+  "@settingsLanguageSystem": {
+    "description": "Option label for the language chooser meaning the UI follows the device locale (LanguageChoice.system). The pre-filled selection on a fresh install (DE: 'Systemstandard')."
+  },
+  "settingsLanguageGerman": "German",
+  "@settingsLanguageGerman": {
+    "description": "Option label for the language chooser forcing German strings regardless of the device locale (LanguageChoice.german) (DE: 'Deutsch')."
+  },
+  "settingsLanguageEnglish": "English",
+  "@settingsLanguageEnglish": {
+    "description": "Option label for the language chooser forcing English strings regardless of the device locale (LanguageChoice.english) (DE: 'Englisch')."
   }
 }

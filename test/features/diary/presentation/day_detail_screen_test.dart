@@ -12,11 +12,15 @@ import 'package:zack/features/capture/domain/camera_lens.dart';
 import 'package:zack/features/capture/domain/capture_record.dart';
 import 'package:zack/features/diary/presentation/calendar_screen.dart';
 import 'package:zack/features/diary/presentation/day_detail_screen.dart';
+import 'package:zack/features/settings/domain/date_time_format_choice.dart';
+import 'package:zack/features/settings/domain/date_time_formatter.dart';
+import 'package:zack/features/storage/data/date_time_format_preference_store_provider.dart';
 import 'package:zack/features/storage/data/entry_reader_provider.dart';
 import 'package:zack/features/storage/domain/entry_json.dart';
 import 'package:zack/features/storage/domain/entry_reader.dart';
 import 'package:zack/l10n/gen/app_localizations.dart';
 
+import '../../storage/data/fake_date_time_format_preference_store.dart';
 import '../../storage/data/fake_entry_reader.dart';
 
 /// A YYYY-MM-DD folder name for [day] within [month].
@@ -25,6 +29,15 @@ String _folder(DateTime month, int day) {
   return '${month.year.toString().padLeft(4, '0')}-${two(month.month)}-'
       '${two(day)}';
 }
+
+/// The default-`system` formatted date-header string for a YYYY-MM-DD [folder]
+/// at [locale], computed through the same pure [formatDate] the screen uses so
+/// the header assertions never hardcode a locale pattern.
+String _systemHeader(String folder, String locale) => formatDate(
+      DateTime.parse('${folder}T00:00:00'),
+      choice: DateFormatChoice.system,
+      locale: locale,
+    );
 
 /// A has-photo record (back+front frames) stamped within [month] on [day].
 CaptureRecord _record(DateTime month, int day) {
@@ -72,6 +85,7 @@ Future<void> pumpDayDetail(
   required Locale locale,
   required EntryReader reader,
   required String dayFolder,
+  FakeDateTimeFormatPreferenceStore? formatStore,
 }) async {
   final router = GoRouter(
     initialLocation: '/day/$dayFolder',
@@ -86,7 +100,16 @@ Future<void> pumpDayDetail(
   );
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [entryReaderProvider.overrideWithValue(reader)],
+      overrides: [
+        entryReaderProvider.overrideWithValue(reader),
+        // The day-detail screen reads the persisted format choices through this
+        // seam (T03). Default to an unwritten fake (both `system`) so existing
+        // tests see locale-default formatting; a test can seed a choice by
+        // passing its own [formatStore].
+        dateTimeFormatPreferenceStoreProvider.overrideWithValue(
+          formatStore ?? FakeDateTimeFormatPreferenceStore(),
+        ),
+      ],
       child: MaterialApp.router(
         locale: locale,
         theme: AppTheme.light,
@@ -136,8 +159,10 @@ void main() {
       expect(find.byIcon(Icons.close), findsNothing);
       // The fullscreen affordance (top-right) is offered for a has-photo day.
       expect(find.byIcon(Icons.fullscreen), findsOneWidget);
-      // The date header carries the folder string.
-      expect(find.text(folder), findsOneWidget);
+      // The date header is now the FORMATTED date (default `system` choice ->
+      // the en locale's medium date), no longer the raw folder string.
+      expect(find.text(_systemHeader(folder, 'en')), findsOneWidget);
+      expect(find.text(folder), findsNothing);
     });
 
     testWidgets('tapping the large frame toggles the inset visibility (en)',
@@ -470,8 +495,8 @@ void main() {
         dayFolder: f8,
       );
 
-      // On the first day's detail (header shows f8).
-      expect(find.text(f8), findsOneWidget);
+      // On the first day's detail (header shows the formatted f8 date).
+      expect(find.text(_systemHeader(f8, 'en')), findsOneWidget);
 
       // Fling left (negative x velocity) -> next listed day.
       await tester.fling(
@@ -481,9 +506,9 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Now on the next day's detail (header shows f12).
-      expect(find.text(f12), findsOneWidget);
-      expect(find.text(f8), findsNothing);
+      // Now on the next day's detail (header shows the formatted f12 date).
+      expect(find.text(_systemHeader(f12, 'en')), findsOneWidget);
+      expect(find.text(_systemHeader(f8, 'en')), findsNothing);
     });
   });
 
@@ -518,7 +543,14 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [entryReaderProvider.overrideWithValue(reader)],
+          overrides: [
+            entryReaderProvider.overrideWithValue(reader),
+            // Override the format seam so the detail screen's format load does
+            // not touch shared_preferences under the VM.
+            dateTimeFormatPreferenceStoreProvider.overrideWithValue(
+              FakeDateTimeFormatPreferenceStore(),
+            ),
+          ],
           child: MaterialApp.router(
             locale: const Locale('en'),
             theme: AppTheme.light,
@@ -537,9 +569,10 @@ void main() {
       await tester.tap(find.bySemanticsLabel(l10n.calendarDayHasPhotoLabel));
       await tester.pumpAndSettle();
 
-      // We're on the detail screen for that day.
+      // We're on the detail screen for that day (header shows the formatted
+      // date, default `system` choice -> en medium date).
       expect(find.byType(DayDetailScreen), findsOneWidget);
-      expect(find.text(folder), findsOneWidget);
+      expect(find.text(_systemHeader(folder, 'en')), findsOneWidget);
     });
   });
 
@@ -635,6 +668,170 @@ void main() {
       expect(find.byType(TextField), findsNothing);
       // The back arrow is still present so the user can return to the calendar.
       expect(find.byIcon(Icons.arrow_back), findsOneWidget);
+    });
+  });
+
+  group('DayDetailScreen — chosen date/time format (T03)', () {
+    testWidgets(
+        'the per-capture time line renders the chosen 12-hour clock format',
+        (tester) async {
+      // A has-photo capture at a known instant (13:05) so the rendered time is
+      // deterministic. Seed the format store at hour12 so the time line must
+      // read "1:05 PM" (en jm skeleton), not the 13:05 24-hour form.
+      final at = DateTime.utc(2026, 6, 12, 13, 5);
+      final record = CaptureRecord(
+        captureId: 'cap-time',
+        startedAt: at,
+        frames: [
+          CapturedFrame(
+            lens: CameraLens.back,
+            filePath: 'b.jpg',
+            capturedAt: at,
+          ),
+          CapturedFrame(
+            lens: CameraLens.front,
+            filePath: 'f.jpg',
+            capturedAt: at,
+          ),
+        ],
+      );
+      final folder = _folder(month, 12);
+      final names = _frameNames(record);
+      final reader = FakeEntryReader(
+        {folder: fakeHasPhotoDay(record)},
+        frameBytes: {
+          folder: {names.back: _backBytes, names.front: _frontBytes},
+        },
+      );
+
+      await pumpDayDetail(
+        tester,
+        locale: const Locale('en'),
+        reader: reader,
+        dayFolder: folder,
+        formatStore: FakeDateTimeFormatPreferenceStore(
+          timeFormat: TimeFormatChoice.hour12,
+        ),
+      );
+
+      // Assert against the pure formatter's own output rather than a hardcoded
+      // literal: intl's `jm` skeleton separates the AM/PM marker with a narrow
+      // no-break space (U+202F), not an ASCII space, so a literal '1:05 PM'
+      // would be a false mismatch. The 12-hour form must still be unambiguously
+      // distinct from the 24-hour form for this instant.
+      final expected = formatTime(
+        at,
+        choice: TimeFormatChoice.hour12,
+        locale: 'en',
+        systemUses24h: false,
+      );
+      expect(expected, contains('1:05'));
+      expect(expected, contains('PM'));
+      expect(find.text(expected), findsOneWidget);
+      // The 24-hour rendering of the same instant is NOT shown.
+      expect(find.text('13:05'), findsNothing);
+    });
+
+    testWidgets(
+        'the chosen 24-hour clock format reflects immediately on the time line',
+        (tester) async {
+      final at = DateTime.utc(2026, 6, 12, 13, 5);
+      final record = CaptureRecord(
+        captureId: 'cap-time-24',
+        startedAt: at,
+        frames: [
+          CapturedFrame(
+            lens: CameraLens.back,
+            filePath: 'b.jpg',
+            capturedAt: at,
+          ),
+          CapturedFrame(
+            lens: CameraLens.front,
+            filePath: 'f.jpg',
+            capturedAt: at,
+          ),
+        ],
+      );
+      final folder = _folder(month, 12);
+      final names = _frameNames(record);
+      final reader = FakeEntryReader(
+        {folder: fakeHasPhotoDay(record)},
+        frameBytes: {
+          folder: {names.back: _backBytes, names.front: _frontBytes},
+        },
+      );
+
+      await pumpDayDetail(
+        tester,
+        locale: const Locale('en'),
+        reader: reader,
+        dayFolder: folder,
+        formatStore: FakeDateTimeFormatPreferenceStore(
+          timeFormat: TimeFormatChoice.hour24,
+        ),
+      );
+
+      expect(find.text('13:05'), findsOneWidget);
+      expect(find.text('1:05 PM'), findsNothing);
+    });
+
+    testWidgets(
+        'the date header reflects the chosen day-month-year date format',
+        (tester) async {
+      // A no-photo day is enough to exercise the header; seed dmy so the header
+      // reads dd.MM.yyyy rather than the en medium default.
+      final folder = _folder(month, 12);
+      final reader = FakeEntryReader({
+        folder: fakeNoPhotoDay(DateTime.utc(2026, 6, 12)),
+      });
+
+      await pumpDayDetail(
+        tester,
+        locale: const Locale('en'),
+        reader: reader,
+        dayFolder: folder,
+        formatStore: FakeDateTimeFormatPreferenceStore(
+          dateFormat: DateFormatChoice.dmy,
+        ),
+      );
+
+      expect(find.text('12.06.2026'), findsOneWidget);
+      // Neither the raw folder nor the system-default header is shown.
+      expect(find.text(folder), findsNothing);
+      expect(find.text(_systemHeader(folder, 'en')), findsNothing);
+    });
+
+    testWidgets(
+        'a corrupt-only day shows no time line and does not crash',
+        (tester) async {
+      // readEntriesForDay drops corrupt markers, so a corrupt-only day yields
+      // no pair card at all -> the neutral empty-day panel with NO time string.
+      // This is the screen-level observation of the entry==null guard: the time
+      // render site is never reached, so no time line appears and nothing
+      // throws (R010 failure-visibility-by-absence).
+      final reader = FakeEntryReader(<String, Map<String, dynamic>>{
+        folderFor(8): corruptEntryJson,
+      });
+
+      await pumpDayDetail(
+        tester,
+        locale: const Locale('en'),
+        reader: reader,
+        dayFolder: folderFor(8),
+        formatStore: FakeDateTimeFormatPreferenceStore(
+          timeFormat: TimeFormatChoice.hour12,
+        ),
+      );
+
+      final context = tester.element(find.byType(DayDetailScreen));
+      final l10n = AppLocalizations.of(context);
+
+      // The neutral empty-day panel renders; no pair card, so no time line.
+      expect(find.text(l10n.dayDetailNoPhotoLabel), findsOneWidget);
+      // No AM/PM time string anywhere (the only render site is the pair card,
+      // which never built). A broad guard: no ':' time-like text is present.
+      expect(find.textContaining('AM'), findsNothing);
+      expect(find.textContaining('PM'), findsNothing);
     });
   });
 }

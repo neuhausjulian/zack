@@ -187,4 +187,49 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get dayDetailMissingFrameLabel => 'Foto nicht verfügbar';
+
+  @override
+  String get settingsScreenTitle => 'Einstellungen';
+
+  @override
+  String get calendarSettingsTooltip => 'Einstellungen öffnen';
+
+  @override
+  String get settingsTimeFormatLabel => 'Zeitformat';
+
+  @override
+  String get settingsTimeFormatSystem => 'Systemstandard';
+
+  @override
+  String get settingsTimeFormat24h => '24-Stunden';
+
+  @override
+  String get settingsTimeFormat12h => '12-Stunden (AM/PM)';
+
+  @override
+  String get settingsDateFormatLabel => 'Datumsformat';
+
+  @override
+  String get settingsDateFormatSystem => 'Systemstandard';
+
+  @override
+  String get settingsDateFormatYmd => 'Jahr-Monat-Tag';
+
+  @override
+  String get settingsDateFormatDmy => 'Tag.Monat.Jahr';
+
+  @override
+  String get settingsDateFormatMdy => 'Monat/Tag/Jahr';
+
+  @override
+  String get settingsLanguageLabel => 'Sprache';
+
+  @override
+  String get settingsLanguageSystem => 'Systemstandard';
+
+  @override
+  String get settingsLanguageGerman => 'Deutsch';
+
+  @override
+  String get settingsLanguageEnglish => 'Englisch';
 }

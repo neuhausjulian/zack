@@ -13,10 +13,14 @@ import 'package:zack/features/capture/domain/capture_record.dart';
 import 'package:zack/features/diary/presentation/calendar_screen.dart';
 import 'package:zack/features/diary/presentation/day_cell.dart';
 import 'package:zack/features/diary/presentation/day_detail_screen.dart';
+import 'package:zack/features/settings/domain/date_time_format_choice.dart';
+import 'package:zack/features/settings/domain/date_time_formatter.dart';
+import 'package:zack/features/storage/data/date_time_format_preference_store_provider.dart';
 import 'package:zack/features/storage/data/entry_reader_provider.dart';
 import 'package:zack/features/storage/domain/entry_json.dart';
 import 'package:zack/l10n/gen/app_localizations.dart';
 
+import '../../storage/data/fake_date_time_format_preference_store.dart';
 import '../../storage/data/fake_entry_reader.dart';
 
 /// A YYYY-MM-DD folder name for [day] within [month].
@@ -25,6 +29,15 @@ String _folder(DateTime month, int day) {
   return '${month.year.toString().padLeft(4, '0')}-${two(month.month)}-'
       '${two(day)}';
 }
+
+/// The default-`system` formatted date-header string the [DayDetailScreen]
+/// renders for a YYYY-MM-DD [folder] at [locale], via the same pure
+/// [formatDate] the screen uses (so the assertion never hardcodes a pattern).
+String _systemHeader(String folder, String locale) => formatDate(
+      DateTime.parse('${folder}T00:00:00'),
+      choice: DateFormatChoice.system,
+      locale: locale,
+    );
 
 /// A has-photo record (non-empty frames) stamped within [month] on [day].
 CaptureRecord _record(DateTime month, int day) {
@@ -297,7 +310,15 @@ void main() {
       );
       await tester.pumpWidget(
         ProviderScope(
-          overrides: [entryReaderProvider.overrideWithValue(reader)],
+          overrides: [
+            entryReaderProvider.overrideWithValue(reader),
+            // The detail screen reached by a cell tap reads the format seam
+            // (T03); override it so the load does not touch shared_preferences
+            // under the VM and the header renders the locale-default date.
+            dateTimeFormatPreferenceStoreProvider.overrideWithValue(
+              FakeDateTimeFormatPreferenceStore(),
+            ),
+          ],
           child: MaterialApp.router(
             locale: const Locale('en'),
             theme: AppTheme.light,
@@ -330,7 +351,9 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(DayDetailScreen), findsOneWidget);
-      expect(find.text(folder), findsOneWidget);
+      // The detail header is the formatted date (default `system` choice ->
+      // the en locale's medium date), not the raw folder string.
+      expect(find.text(_systemHeader(folder, 'en')), findsOneWidget);
     });
 
     testWidgets('tapping an empty (no-folder) day routes to its detail (en)',
@@ -348,7 +371,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(DayDetailScreen), findsOneWidget);
-      expect(find.text(_folder(thisMonth, 14)), findsOneWidget);
+      // Same formatted-header assertion for the empty-day route.
+      expect(
+        find.text(_systemHeader(_folder(thisMonth, 14), 'en')),
+        findsOneWidget,
+      );
     });
   });
 }

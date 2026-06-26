@@ -9,6 +9,7 @@ import 'package:zack/core/routing/app_router.dart';
 import 'package:zack/core/theme/app_theme.dart';
 import 'package:zack/features/notifications/data/notification_scheduler_provider.dart';
 import 'package:zack/features/notifications/domain/notification_scheduler.dart';
+import 'package:zack/features/settings/presentation/language_override_controller.dart';
 import 'package:zack/l10n/gen/app_localizations.dart';
 
 /// Root widget of the Zack application.
@@ -60,9 +61,13 @@ class _ZackAppState extends ConsumerState<ZackApp> {
   @override
   Widget build(BuildContext context) {
     final router = ref.watch(appRouterProvider);
+    // The in-app language override (S03/M006): null preserves the EXACT
+    // system-following behavior, non-null forces DE or EN live (no restart).
+    final overrideLocale = ref.watch(languageOverrideProvider);
     return MaterialApp.router(
       onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
       routerConfig: router,
+      locale: overrideLocale,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       // gen-l10n wiring (DE/EN). S03 fills the real strings; the machinery

@@ -9,9 +9,11 @@ import 'package:image/image.dart' as image;
 import 'package:zack/features/capture/domain/camera_lens.dart';
 import 'package:zack/features/capture/domain/capture_record.dart';
 import 'package:zack/features/scheduling/domain/punctuality.dart';
+import 'package:zack/features/storage/data/geo_exif_embed.dart';
 import 'package:zack/features/storage/data/geo_exif_strip.dart';
 import 'package:zack/features/storage/domain/entry_json.dart';
 import 'package:zack/features/storage/domain/entry_repository.dart';
+import 'package:zack/features/storage/domain/gps_fix.dart';
 
 /// A hardware-free [EntryRepository] for the entry-write contract suite.
 ///
@@ -21,16 +23,19 @@ import 'package:zack/features/storage/domain/entry_repository.dart';
 /// proven on real bytes with no SAF/plugin. The real adapter lands in S02.
 ///
 /// [persist] computes the YYYY-MM-DD folder from `record.startedAt.toUtc()`,
-/// writes the timestamp-named back then front photos (running each through
-/// `stripGpsExif` when `geoEnabled` is false), and ONLY THEN writes entry.json
-/// as the commit marker. Tests delete [tree] in tearDown.
+/// writes the timestamp-named back then front photos, and ONLY THEN writes
+/// entry.json as the commit marker. GPS handling mirrors the real adapter: when
+/// `geoEnabled` and `fix` is non-null it runs each photo through `embedGpsExif`
+/// (soft-falling-back to the un-tagged bytes on [GeoEmbedFailed]); when
+/// `geoEnabled` and `fix` is null it writes un-tagged; when not `geoEnabled` it
+/// runs each through `stripGpsExif`. Tests delete [tree] in tearDown.
 class FakeEntryRepository implements EntryRepository {
   /// Creates a fake whose [tree] is a fresh temp directory standing in for the
   /// picked SAF tree. Set [failPhotoWriteFor] to make that lens's photo write
   /// throw [StorageWriteFailed] before entry.json is written, exercising the
   /// partial-write (no commit marker) path.
   FakeEntryRepository({this.failPhotoWriteFor})
-      : tree = Directory.systemTemp.createTempSync('fake_entry_repository_');
+    : tree = Directory.systemTemp.createTempSync('fake_entry_repository_');
 
   /// The fake picked tree all entries are written under. Tests should delete it
   /// when done.
@@ -45,6 +50,7 @@ class FakeEntryRepository implements EntryRepository {
     CaptureRecord record, {
     required bool geoEnabled,
     Punctuality? punctuality,
+    GpsFix? fix,
   }) async {
     final dayFolder = _dayFolderName(record.startedAt);
     final dayDir = Directory('${tree.path}/$dayFolder')
@@ -61,7 +67,16 @@ class FakeEntryRepository implements EntryRepository {
         );
       }
       final sourceBytes = await File(frame.filePath).readAsBytes();
-      final outBytes = geoEnabled ? sourceBytes : stripGpsExif(sourceBytes);
+      // Mirror the real adapter exactly: embed on geo-ON+fix (soft-fallback on
+      // GeoEmbedFailed), write un-tagged on geo-ON+null fix, strip on geo-OFF.
+      final Uint8List outBytes;
+      if (geoEnabled) {
+        outBytes = fix == null
+            ? sourceBytes
+            : _embedOrFallback(sourceBytes, fix);
+      } else {
+        outBytes = stripGpsExif(sourceBytes);
+      }
       File('${dayDir.path}/$fileName').writeAsBytesSync(outBytes);
       written[frame] = fileName;
     }
@@ -100,8 +115,9 @@ class FakeEntryRepository implements EntryRepository {
       ..createSync(recursive: true);
 
     final entryJsonName = entryJsonFileName(plannedAt);
-    final entryJson = const JsonEncoder.withIndent('  ')
-        .convert(entryJsonMissed(plannedAt));
+    final entryJson = const JsonEncoder.withIndent(
+      '  ',
+    ).convert(entryJsonMissed(plannedAt));
     File('${dayDir.path}/$entryJsonName').writeAsStringSync(entryJson);
 
     return PersistedEntry(
@@ -110,6 +126,16 @@ class FakeEntryRepository implements EntryRepository {
       frontFile: '',
       entryFile: '$dayFolder/$entryJsonName',
     );
+  }
+
+  /// Embeds [fix] into [sourceBytes], soft-falling-back to the un-tagged bytes
+  /// on [GeoEmbedFailed] — the same soft geo-ON behavior as the real adapter.
+  Uint8List _embedOrFallback(Uint8List sourceBytes, GpsFix fix) {
+    try {
+      return embedGpsExif(sourceBytes, fix);
+    } on GeoEmbedFailed {
+      return sourceBytes;
+    }
   }
 
   /// The YYYY-MM-DD per-day folder name for [instant], computed in UTC so the
